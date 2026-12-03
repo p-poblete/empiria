@@ -1,14 +1,14 @@
-        <!-- VISTA CONFIGURACIÓN: parámetros y catálogos desde Spring Boot -->
+        <!-- VISTA CONFIGURACIÓN: parámetros y catálogos de la instancia -->
 
 <!-- INICIO: view-configuracion -->
         <div id="view-configuracion" x-cloak x-show="$store.navegacion.vistaActual === 'configuracion'" class="view-panel fade-in space-y-6">
 
-          <!-- Parámetros del sistema: GET en doGet, PUT al guardar -->
+          <!-- Parámetros del sistema: leídos en doGet, guardados en CFG - Parámetros -->
           <section class="glass-card rounded-2xl p-6 space-y-4" aria-labelledby="titulo-parametros">
             <div class="flex flex-wrap justify-between items-start gap-3">
               <div>
                 <h2 id="titulo-parametros" class="text-lg font-bold text-slate-900">Parámetros del sistema</h2>
-                <p class="text-xs text-slate-600 mt-0.5">Servicio REST <code>/api/parametros</code> de Spring Boot. Los cambios se guardan en memoria del servicio.</p>
+                <p class="text-xs text-slate-600 mt-0.5">Pestaña <code>CFG - Parámetros</code> de la base de datos de la instancia. Los cambios se guardan en ella.</p>
                 <p id="parametros-origen" class="text-xs text-blue-700 mt-1" x-show="$store.sistema.origen" x-text="$store.sistema.origenTexto"></p>
               </div>
               <button id="btn-recargar-parametros" type="button" @click="$store.sistema.recargarParametros()" :disabled="$store.sistema.cargandoParametros" class="glass-input px-4 py-2 rounded-xl text-sm font-medium text-slate-700 border border-slate-200 flex items-center gap-2 disabled:opacity-50">
@@ -30,13 +30,13 @@
                     <thead class="sr-only"><tr><th>Código</th><th>Valor</th><th>Acciones</th></tr></thead>
                     <tbody>
                       <template x-for="p in grupo.parametros" :key="p.codigo">
-                        <tr class="border-t border-slate-200 align-top" :data-parametro="p.codigo">
-                          <td class="py-3 pr-4 w-1/2">
+                        <tr class="block sm:table-row border-t border-slate-200 align-top" :data-parametro="p.codigo">
+                          <td class="block sm:table-cell pt-3 sm:py-3 pr-4 sm:w-1/2">
                             <code class="text-xs font-bold text-slate-900" x-text="p.codigo"></code>
                             <span class="text-[10px] font-bold text-blue-700 ml-1" x-show="p.casoUso" x-text="p.casoUso"></span>
                             <p class="text-xs text-slate-600 mt-0.5" x-text="p.descripcion"></p>
                           </td>
-                          <td class="py-3 pr-4">
+                          <td class="block sm:table-cell py-2 sm:py-3 pr-4">
                             <template x-if="p.editable">
                               <div class="flex items-center gap-2">
                                 <input type="text" class="glass-input rounded-lg px-3 py-1.5 text-sm w-full border border-slate-200" :aria-label="'Valor de ' + p.codigo"
@@ -51,7 +51,7 @@
                             </template>
                             <p class="text-xs mt-1" x-show="$store.sistema.avisos[p.codigo]" :class="$store.sistema.avisos[p.codigo] && $store.sistema.avisos[p.codigo].tipo === 'ok' ? 'text-emerald-700' : 'text-red-700'" x-text="$store.sistema.avisos[p.codigo] ? $store.sistema.avisos[p.codigo].texto : ''" role="status"></p>
                           </td>
-                          <td class="py-3 whitespace-nowrap text-right">
+                          <td class="block sm:table-cell pb-3 sm:py-3 whitespace-nowrap sm:text-right">
                             <template x-if="p.editable">
                               <div class="flex justify-end gap-2">
                                 <button type="button" @click="$store.sistema.descartar(p.codigo)" x-show="$store.sistema.cambiado(p.codigo)" class="text-xs text-slate-600 px-2 py-1.5">Descartar</button>
@@ -70,12 +70,12 @@
             </template>
           </section>
 
-          <!-- Catálogos: GET al entrar en esta vista o en Reportes -->
+          <!-- Catálogos: se leen al entrar en esta vista o en Reportes -->
           <section class="glass-card rounded-2xl p-6 space-y-4" aria-labelledby="titulo-catalogos">
             <div class="flex flex-wrap justify-between items-start gap-3">
               <div>
                 <h2 id="titulo-catalogos" class="text-lg font-bold text-slate-900">Catálogos de datos</h2>
-                <p class="text-xs text-slate-600 mt-0.5">Servicio REST <code>/api/catalogos</code>. Carreras y líneas también alimentan los filtros de Reportes.</p>
+                <p class="text-xs text-slate-600 mt-0.5">Pestaña <code>CFG - Catálogos</code> de la instancia. Carreras y líneas también alimentan los filtros de Reportes.</p>
               </div>
               <button id="btn-recargar-catalogos" type="button" @click="$store.sistema.cargarCatalogos(true)" :disabled="$store.sistema.cargandoCatalogos" class="glass-input px-4 py-2 rounded-xl text-sm font-medium text-slate-700 border border-slate-200 flex items-center gap-2 disabled:opacity-50">
                 <i class="fa-solid fa-rotate" :class="{ 'fa-spin': $store.sistema.cargandoCatalogos }" aria-hidden="true"></i>

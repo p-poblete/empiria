@@ -7,10 +7,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
-const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
+const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
 
 (async function() {
-  const html = paginaCompuesta();
+  // Como doGet con ?instancia=: la instancia de prueba (ID fijo) y sus parámetros.
+  const referencia = servidorConInstancia({ sembrar: true }).s;
+  const html = paginaCompuesta({ instancia: instanciaInyectada(referencia), configuracionInicial: referencia.cargarConfiguracionInicial_(ID_INSTANCIA_PRUEBA) });
   const servidor = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html;charset=utf-8' });
     res.end(html);
@@ -24,7 +26,7 @@ const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
   try {
     async function escenario(nombre, comprobar) {
       if (process.env.EMPIRIA_ESCENARIO && !nombre.includes(process.env.EMPIRIA_ESCENARIO)) return;
-      const backend = servidorDemo();
+      const { s: backend, drive } = servidorConInstancia({ sembrar: true });
       const control = {};
       const llamadas = [];
       const errores = [];
@@ -59,7 +61,7 @@ const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
       try {
         await page.goto(origen, { waitUntil: 'load' });
         await page.waitForFunction(() => window.Alpine && Alpine.store('reportes') && Alpine.store('tareas'));
-        await comprobar({ page, backend, control, llamadas });
+        await comprobar({ page, backend, drive, control, llamadas });
         assert.deepEqual(errores, [], 'Errores JS/Alpine');
         const duplicados = await page.locator('[id]').evaluateAll(els => { const ids = els.map(el => el.id); return ids.filter((id, i) => ids.indexOf(id) !== i); });
         assert.deepEqual(duplicados, [], 'IDs duplicados tras actualizar la vista');
@@ -91,6 +93,57 @@ const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
       return { esperar: () => promesa, liberar: () => liberar() };
     }
 
+    // Config servida por doGet (CA1, CA3): página real con Alpine y el backend en memoria.
+    async function paginaConfig(motivo, backend, comprobar) {
+      const servidorConfig = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html;charset=utf-8' }); res.end(paginaCompuesta({ motivo })); });
+      await new Promise(resolve => servidorConfig.listen(0, '127.0.0.1', resolve));
+      const page = await browser.newPage({ ignoreHTTPSErrors: true });
+      const errores = [];
+      page.setDefaultTimeout(15000);
+      page.on('pageerror', e => errores.push(e.message));
+      page.on('console', m => { if (/Alpine Expression Error/.test(m.text())) errores.push(m.text()); });
+      await page.route('**/alpinejs@3.17.5/dist/cdn.min.js', route => route.fulfill({ path: require.resolve('alpinejs/dist/cdn.min.js'), contentType: 'application/javascript' }));
+      await page.exposeFunction('__rpc', async (nombre, args) => JSON.parse(JSON.stringify(backend[nombre](...args))));
+      await page.addInitScript(() => {
+        function runner(exito, fallo) {
+          return new Proxy({ withSuccessHandler: fn => runner(fn, fallo), withFailureHandler: fn => runner(exito, fn) }, {
+            get: (obj, clave) => obj[clave] || ((...args) => window.__rpc(clave, args).then(exito).catch(fallo))
+          });
+        }
+        window.google = { script: { run: runner() } };
+      });
+      try {
+        await page.goto('http://127.0.0.1:' + servidorConfig.address().port, { waitUntil: 'load' });
+        await page.waitForFunction(() => window.Alpine && Alpine.store('config'));
+        await comprobar(page);
+        assert.deepEqual(errores, [], 'Errores JS/Alpine');
+      } finally { await page.close(); servidorConfig.close(); }
+    }
+    {
+      const { s: backend } = servidorConInstancia();
+      await paginaConfig({ estado: 'sin_instancia', id: '', nombre: '', editable: false, faltantes: [], invalidos: [] }, backend, async page => {
+        await expect(page.locator('h2')).toHaveText('Configuración de Empiria');
+        await expect(page.locator('[role="alert"]')).toHaveText('Aún no hay una instancia seleccionada.');
+        await expect(page.locator('#titulo-crear')).toBeVisible();
+        await expect(page.locator('#nombre-instancia')).toHaveCount(0);
+        await expect(page.locator('#btn-reportes')).toHaveCount(0);
+      });
+      console.log('OK ' + (++cuenta) + ': Config sin instancia (CA1)');
+      const { s, drive, id } = servidorConInstancia();
+      const libro = drive.libroPorNombre(id, 'Empiria_Base_de_Datos').api;
+      libro.deleteSheet(libro.getSheetByName('SYS - Errores'));
+      const v = s.validarInstancia_(id);
+      await paginaConfig({ estado: v.estado, id, nombre: v.nombre, editable: v.editable, faltantes: v.faltantes, invalidos: v.invalidos }, s, async page => {
+        await expect(page.locator('[role="alert"]')).toHaveText('La instancia está incompleta.');
+        await expect(page.locator('li')).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'Generar lo que falta' })).toBeVisible();
+        await page.getByRole('button', { name: 'Generar lo que falta' }).click();
+        await expect(page.getByText('Instancia válida')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Generar lo que falta' })).toBeHidden();
+        await expect(page.getByRole('link', { name: 'Abrir Empiria con esta instancia' })).toHaveAttribute('target', '_top');
+      });
+      console.log('OK ' + (++cuenta) + ': Config con instancia incompleta y reparación (CA3)');
+    }
     await escenario('Tareas: catálogo del servidor, carga, doble envío y éxito', async ({ page, control, llamadas }) => {
       await prepararTarea(page);
       await expect(page.locator('#input-plantilla option')).toHaveCount(2);
@@ -259,6 +312,11 @@ const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
     function formatoValido(formatos) {
       return formatos.json.includes('secciones') && formatos.csv.length > 10 && formatos.html.includes('<html');
     }
+    await escenario('Index: la instancia inyectada se muestra en la cabecera (CA4)', async ({ page }) => {
+      await entrar(page, 'reportes');
+      assert.equal(await page.evaluate(() => window.EMPIRIA_INSTANCIA.id), ID_INSTANCIA_PRUEBA);
+      await expect(page.locator('#nombre-instancia')).toHaveText('Instancia: Empiria · Prueba');
+    });
     await escenario('Reportes: errores reales del endpoint, reintento y respuesta vacía', async ({ page, control }) => {
       await cargarReportes(page);
       for (const condicion of ['estructura', 'repositorio']) {
@@ -292,9 +350,13 @@ const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
       await page.locator('#btn-asignar-tarea').click();
       await expect(page.locator('#form-asignar-tarea')).toBeVisible();
     });
-    await escenario('Reportes: títulos del servidor se presentan como texto y enlaces inseguros se omiten', async ({ page, backend }) => {
-      backend.BASE_DATOS_EMPIRIA.investigadores[0].publicaciones[0].titulo = '<img src=x onerror="window.inyectado=true">';
-      backend.BASE_DATOS_EMPIRIA.investigadores[0].publicaciones[0].urlEvidencia = 'javascript:alert(1)';
+    await escenario('Reportes: títulos del servidor se presentan como texto y enlaces inseguros se omiten', async ({ page, drive }) => {
+      // La primera publicación sembrada (DEMO-PUB-1, conferencia) pasa a ser hostil.
+      const hoja = drive.libroPorNombre(ID_INSTANCIA_PRUEBA, 'Empiria_Base_de_Datos').api.getSheetByName('DB - Conferencia');
+      const cabecera = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
+      const fila = hoja.getRange(2, 1, hoja.getLastRow() - 1, cabecera.length).getValues().findIndex(f => f[0] === 'DEMO-PUB-1') + 2;
+      hoja.getRange(fila, cabecera.indexOf('TÍTULO DEL ARTÍCULO') + 1).setValue('<img src=x onerror="window.inyectado=true">');
+      hoja.getRange(fila, cabecera.indexOf('LINK EVIDENCIA DOCUMENTO') + 1).setValue('javascript:alert(1)');
       await cargarReportes(page);
       await expect(page.locator('#tabla-publicaciones-body')).toHaveText(/<img/);
       await expect(page.locator('#tabla-publicaciones-body img')).toHaveCount(0);
@@ -314,6 +376,32 @@ const { servidorDemo, paginaCompuesta, AHORA } = require('./soporte.cjs');
       await page.waitForFunction(() => !Alpine.store('reportes').abriendoConsolidado);
       await expect(page.locator('#aviso-sistema')).toBeVisible();
       await expect(boton).toBeEnabled();
+    });
+    await escenario('Instancia: los endpoints reciben su ID; INSTANCIA: y PERMISO: avisan desde un único lugar', async ({ page, control }) => {
+      await entrar(page, 'configuracion');
+      await page.waitForFunction(() => !Alpine.store('sistema').cargandoCatalogos);
+      assert.equal(await page.evaluate(() => Alpine.store('sistema').errorCatalogos), '');
+      assert.equal(await page.evaluate(() => Alpine.store('sistema').valor('CICLO_VIGENTE')), '2026-II');
+      await expect(page.locator('#parametros-origen')).toHaveText(/Leídos de la instancia/);
+      control.obtenerParametrosSistema = { error: 'INSTANCIA: no encontrada o sin acceso' };
+      await page.locator('#btn-recargar-parametros').click();
+      await page.locator('#aviso-instancia').waitFor({ state: 'visible' });
+      await expect(page.locator('#aviso-instancia-mensaje')).toHaveText(/no encontrada o sin acceso/);
+      await expect(page.locator('#aviso-instancia-enlace')).toBeVisible();
+      await expect(page.locator('#aviso-instancia-enlace')).toHaveAttribute('href', 'https://script.google.com/macros/s/PRUEBA/exec');
+      await expect(page.locator('#aviso-instancia-enlace')).toHaveAttribute('target', '_top');
+      await page.locator('#aviso-instancia button').click();
+      control.actualizarParametroSistema = { error: 'PERMISO: solo lectura' };
+      await page.locator('[data-parametro="CICLO_VIGENTE"] input').fill('2026-I');
+      await page.getByRole('button', { name: 'Guardar CICLO_VIGENTE' }).click();
+      await page.locator('#aviso-instancia').waitFor({ state: 'visible' });
+      await expect(page.locator('#aviso-instancia-mensaje')).toHaveText('Tu acceso a esta instancia es de solo lectura.');
+      await expect(page.locator('#aviso-instancia-enlace')).toBeHidden();
+      await page.locator('#aviso-instancia button').click();
+      delete control.actualizarParametroSistema;
+      await page.getByRole('button', { name: 'Guardar CICLO_VIGENTE' }).click();
+      await expect(page.locator('[data-parametro="CICLO_VIGENTE"] [role="status"]')).toHaveText('Guardado en la instancia.');
+      await expect(page.locator('#enlace-carpeta-plantillas')).toHaveAttribute('href', /^https:\/\/drive\.google\.com\/drive\/folders\//);
     });
     await escenario('Navegación, ciclo cerrado, sesión expirada y recuperación de colgadas', async ({ page }) => {
       await entrar(page, 'tareas');

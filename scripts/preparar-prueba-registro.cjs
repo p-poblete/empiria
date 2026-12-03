@@ -6,14 +6,13 @@ const os = require('node:os');
 const raiz = path.resolve(__dirname, '..');
 const config = JSON.parse(fs.readFileSync(path.join(raiz, 'datos/registro-prueba.local.json'), 'utf8'));
 if (!/^\d+$/.test(config.idClase) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.correoInvestigador)) throw new Error('Clase o cuenta de prueba inválida.');
+if (!/^[A-Za-z0-9_-]{20,100}$/.test(config.idInstancia || '')) throw new Error('Falta idInstancia (ID de la carpeta de la instancia).');
 const configuracion = {
-  EMPIRIA_BD_ID: config.idBD,
-  EMPIRIA_PLANTILLA_ID: config.idPlantilla,
+  EMPIRIA_INSTANCIA_EDITOR: config.idInstancia,
   EMPIRIA_PRUEBA_CONFIG: JSON.stringify({ idClase: config.idClase, correoInvestigador: config.correoInvestigador, ciclo: config.ciclo, secciones: config.secciones })
 };
-if (!configuracion.EMPIRIA_BD_ID || !configuracion.EMPIRIA_PLANTILLA_ID) throw new Error('Faltan libros de prueba.');
-const archivos = fs.readdirSync(path.join(raiz, 'src/servidor')).filter(n => /^Registro.*\.gs$/.test(n)).sort();
-const codigo = archivos.map(n => '// ===== ' + n + ' =====\n' + fs.readFileSync(path.join(raiz, 'src/servidor', n), 'utf8')).join('\n');
+// Los módulos Registro*.gs, Instancia.gs e InstanciaEstructura.gs ya forman parte
+// del proyecto de la aplicación; aquí solo se generan las funciones de arranque.
 const arranque = `
 // Configuración privada para esta prueba. Ejecutar manualmente desde el editor.
 function empiriaConfigurarPrueba_() {
@@ -50,7 +49,7 @@ function empiriaPublicarPrueba_() {
 }
 
 function empiriaEntregaPrueba_() {
-  configuracionRegistro_();
+  configuracionRegistro_(instanciaEditorRegistro_());
   var props = PropertiesService.getScriptProperties();
   var prueba = JSON.parse(props.getProperty('EMPIRIA_PRUEBA_CONFIG') || '{}');
   var operacion = JSON.parse(props.getProperty('EMPIRIA_PRUEBA_OPERACION') || '{}');
@@ -63,37 +62,37 @@ function empiriaEntregaPrueba_() {
 
 function empiriaDiagnosticarPrueba_() {
   var e = empiriaEntregaPrueba_();
-  var resultado = diagnosticarEntregaRegistro_(e.clase, e.tarea, e.entrega);
+  var resultado = diagnosticarEntregaRegistro_(instanciaEditorRegistro_(), e.clase, e.tarea, e.entrega);
   console.log(JSON.stringify(resultado));
   return resultado;
 }
 
 function empiriaPrepararReferencias_() {
   var e = empiriaEntregaPrueba_();
-  var resultado = prepararReferenciasEntregaRegistro_(e.clase, e.tarea, e.entrega);
+  var resultado = prepararReferenciasEntregaRegistro_(instanciaEditorRegistro_(), e.clase, e.tarea, e.entrega);
   console.log(JSON.stringify(resultado));
   return resultado;
 }
 
 function empiriaAplicarProtecciones_() {
   var e = empiriaEntregaPrueba_();
-  var resultado = aplicarProteccionesEntregaRegistro_(e.clase, e.tarea, e.entrega);
+  var resultado = aplicarProteccionesEntregaRegistro_(instanciaEditorRegistro_(), e.clase, e.tarea, e.entrega);
   console.log(JSON.stringify(resultado));
   return resultado;
 }
 
 function empiriaRecolectarPrueba_() {
   var e = empiriaEntregaPrueba_();
-  var resultado = recolectarEntregaRegistro_(e.clase, e.tarea, e.entrega);
+  var resultado = recolectarEntregaRegistro_(instanciaEditorRegistro_(), e.clase, e.tarea, e.entrega);
   console.log(JSON.stringify(resultado));
   return resultado;
 }
 `;
 const destino = fs.mkdtempSync(path.join(os.tmpdir(), 'empiria-registro-'));
-fs.writeFileSync(path.join(destino, 'EmpiriaRegistro.gs'), codigo + '\n' + arranque, { mode: 0o600 });
+fs.writeFileSync(path.join(destino, 'EmpiriaRegistro.gs'), arranque.trimStart(), { mode: 0o600 });
 fs.writeFileSync(path.join(destino, 'manifest-requerido.json'), JSON.stringify({
   timeZone: 'America/Lima', runtimeVersion: 'V8',
   dependencies: { enabledAdvancedServices: [{ userSymbol: 'Classroom', serviceId: 'classroom', version: 'v1' }] },
-  oauthScopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/classroom.rosters.readonly', 'https://www.googleapis.com/auth/classroom.profile.emails', 'https://www.googleapis.com/auth/classroom.coursework.students', 'https://www.googleapis.com/auth/script.external_request']
+  oauthScopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/classroom.rosters.readonly', 'https://www.googleapis.com/auth/classroom.profile.emails', 'https://www.googleapis.com/auth/classroom.coursework.students']
 }, null, 2) + '\n', { mode: 0o600 });
 console.log(destino);

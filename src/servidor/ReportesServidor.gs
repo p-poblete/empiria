@@ -1,51 +1,144 @@
 // INICIO: Consulta y validación de datos para reportes
-// La disponibilidad se deriva del contenido de BaseDatos.gs.
-function obtenerDatosReportes(opciones) {
+// CU-005 real: lee las tablas DB - … y SYS - … de la instancia (docs/MAPEO_SHEETS_CU005.md).
+// FA-012: ESTRUCTURA: pestaña ausente o encabezados alterados. FA-013: REPOSITORIO: fallo de acceso.
+function obtenerDatosReportes(instancia, opciones) {
+  var abierta = abrirInstancia_(instancia);
   // Condiciones del prototipo: la petición sigue atravesando google.script.run.
   if (opciones && opciones.condicion === 'estructura') throw new Error('ESTRUCTURA: condición de prueba activa.');
   if (opciones && opciones.condicion === 'repositorio') throw new Error('REPOSITORIO: condición de prueba activa.');
-  var base =
-    typeof BASE_DATOS_EMPIRIA === "undefined"
-      ? { investigadores: [] }
-      : BASE_DATOS_EMPIRIA;
-  // FA-012 de CU-005: los errores de estructura llevan el prefijo ESTRUCTURA para que
-  // el cliente los distinga de una falla de conexión con el repositorio (FA-013).
-  if (!base || !Array.isArray(base.investigadores)) {
-    throw new Error(
-      "ESTRUCTURA: BaseDatos.gs debe definir BASE_DATOS_EMPIRIA con una colección investigadores.",
-    );
-  }
-  var investigadores = JSON.parse(JSON.stringify(base.investigadores));
-  investigadores.forEach(function (inv, indice) {
-    if (!inv || !inv.id || !inv.nombre)
-      throw new Error(
-        "ESTRUCTURA: investigador incompleto en BaseDatos.gs, fila " + (indice + 1) + ".",
-      );
-    ["publicaciones", "proyectos", "eventos", "entregas", "dias"].forEach(
-      function (campo) {
-        if (inv[campo] == null) inv[campo] = [];
-        if (!Array.isArray(inv[campo]))
-          throw new Error(
-            "ESTRUCTURA: la colección " + campo + " de " + inv.id + " debe ser una lista.",
-          );
-      },
-    );
-    ["publicaciones", "proyectos", "eventos", "entregas"].forEach(
-      function (campo) {
-        inv[campo].forEach(function (registro) {
-          if (
-            !registro ||
-            typeof registro !== "object" ||
-            Array.isArray(registro)
-          )
-            throw new Error(
-              "ESTRUCTURA: registro inválido en " + campo + " de " + inv.id + ".",
-            );
-        });
-      },
-    );
-  });
+  var investigadores = leerInvestigadoresInstancia_(abierta);
   return { investigadores: investigadores };
+}
+
+// Contribuciones de DB - … → colección del contrato. `campos` lleva contrato: columna
+// (o lista de columnas, la primera con valor); `numeros` y `fechas` se normalizan.
+var TABLAS_REPORTE_ = {
+  'DB - Journal': { coleccion: 'publicaciones', fijos: { tipo: 'Journal' }, ranking: 'CUARTIL',
+    campos: { titulo: 'TÍTULO DEL ARTÍCULO', evento: 'NOMBRE DEL JOURNAL/REVISTAS', linea: 'LINEA DE INVESTIGACIÓN', indexacion: 'INDEXACIÓN', cuartil: 'CUARTIL', estado: 'ESTADO', pais: 'PAÍS', ciudad: 'CIUDAD', urlPublicacion: 'LINK JOURNAL/REVISTA', urlEvidencia: ['LINK EVIDENCIA DOCUMENTO', 'LINK EVIDENCIA IMAGEN'] },
+    numeros: { hIndex: 'H-INDEX', jif: 'JIF - Journal Impact Factor', jci: 'JCI - Journla Citation Indicator' }, fechas: { fecha: 'FECHA DE PUBLICACIÓN' } },
+  'DB - Conferencia': { coleccion: 'publicaciones', fijos: { tipo: 'Conferencia' }, ranking: 'RANKING',
+    campos: { titulo: 'TÍTULO DEL ARTÍCULO', evento: 'NOMBRE DEL EVENTO', linea: 'LINEA DE INVESTIGACIÓN', indexacion: 'INDEXACIÓN', rankingConferencia: 'RANKING', estado: 'ESTADO', pais: 'PAÍS', ciudad: 'CIUDAD', urlPublicacion: 'LINK EVENTO', urlEvidencia: ['LINK EVIDENCIA DOCUMENTO', 'LINK EVIDENCIA IMAGEN'] },
+    numeros: { hIndex: 'H-INDEX' }, fechas: { fecha: 'FECHA DE PUBLICACIÓN' } },
+  'DB - Otras publicaciones': { coleccion: 'publicaciones', fijos: { tipo: 'Otro' },
+    campos: { titulo: 'Título publicación', subtipo: 'Tipo', estado: 'Estado', rol: 'Rol', evento: 'Editorial', urlEvidencia: 'Link de evidencia' }, numeros: {}, fechas: {} },
+  'DB - Proyectos internos': { coleccion: 'proyectos', fijos: { tipo: 'Interno' }, campos: CAMPOS_PROYECTO_(), numeros: { presupuesto: 'Presupuesto total', ejecutado: 'Presupuesto ejecutado' }, fechas: { fechaInicio: 'Fecha inicio', fechaFin: 'Fecha fin' }, fechaPrincipal: 'fechaInicio' },
+  'DB - Proyectos externos': { coleccion: 'proyectos', fijos: { tipo: 'Externo' }, campos: Object.assign(CAMPOS_PROYECTO_(), { financiador: 'Entidad que financia' }), numeros: { presupuesto: 'Presupuesto total', ejecutado: 'Presupuesto ejecutado' }, fechas: { fechaInicio: 'Fecha inicio', fechaFin: 'Fecha fin' }, fechaPrincipal: 'fechaInicio' },
+  'DB - Eventos académicos': { coleccion: 'eventos', fijos: {}, campos: { titulo: 'NOMBRE DEL EVENTO', tipo: 'TIPO DE EVENTO', modalidad: 'MODALIDAD', estado: 'ESTADO', rol: 'ROL', pais: 'PAÍS', ciudad: 'CIUDAD', urlEvento: 'LINK EVENTO', urlEvidencia: ['LINK EVIDENCIA DOCUMENTO', 'LINK EVIDENCIA IMAGEN'] }, numeros: {}, fechas: { fecha: 'FECHA' } }
+};
+function CAMPOS_PROYECTO_() {
+  return { codigo: 'N° proyecto', tipoProyecto: 'Tipo de Proyecto', titulo: 'Título del proyecto', descripcion: 'Objetivo General', objetivos: 'Objetivos específicos', linea: 'Línea de investigación', area: 'Área Temática ODCE', estado: 'Estado del proyecto', recursosHumanos: 'Recursos humanos', resultados: 'Resultados', urlEvidencia: 'link del proyecto' };
+}
+var DIAS_REPORTE_ = [['Disponibilidad lunes', 'L'], ['Disponibilidad martes', 'Ma'], ['Disponibilidad miércoles', 'Mi'], ['Disponibilidad jueves', 'J'], ['Disponibilidad viernes', 'V']];
+
+function textoReporte_(v) {
+  if (v == null) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : fechaReporte_(v);
+  return String(v).trim();
+}
+function fechaReporte_(d) {
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate());
+}
+// Ausente o no numérico → null (nunca 0).
+function numeroReporte_(v) {
+  if (v === '' || v == null || typeof v === 'boolean') return null;
+  var n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
+  return isFinite(n) ? n : null;
+}
+function cicloReporte_(v) {
+  var t = textoReporte_(v);
+  return /^20\d{2}-(I|II)$/.test(t) ? 'Ciclo ' + t : t;
+}
+function primerValorReporte_(fila, columnas) {
+  var lista = Array.isArray(columnas) ? columnas : [columnas];
+  for (var i = 0; i < lista.length; i++) { var t = textoReporte_(fila[lista[i]]); if (t) return t; }
+  return '';
+}
+
+// Lee una pestaña con un solo getValues y la devuelve como filas { encabezado: valor }.
+function leerFilasInstancia_(libro, def) {
+  var hoja = libro.getSheetByName(def.nombre);
+  if (!hoja) throw new Error('ESTRUCTURA: falta la pestaña ' + def.nombre + '.');
+  if (!encabezadosCoinciden_(hoja, def.columnas)) throw new Error('ESTRUCTURA: los encabezados de ' + def.nombre + ' no coinciden con el esquema.');
+  var ultima;
+  var valores;
+  try {
+    ultima = hoja.getLastRow();
+    valores = ultima < 2 ? [] : hoja.getRange(2, 1, ultima - 1, def.columnas.length).getValues();
+  } catch (e) {
+    throw new Error('REPOSITORIO: no se pudo leer ' + def.nombre + '.');
+  }
+  return valores.filter(function(fila) { return fila.some(function(c) { return c !== '' && c != null; }); }).map(function(fila) {
+    var objeto = {};
+    def.columnas.forEach(function(columna, i) { objeto[columna] = fila[i]; });
+    return objeto;
+  });
+}
+
+function contribucionReporte_(def, fila, id, origen) {
+  var item = { id: id };
+  Object.keys(def.fijos).forEach(function(k) { item[k] = def.fijos[k]; });
+  Object.keys(def.campos).forEach(function(k) { item[k] = primerValorReporte_(fila, def.campos[k]); });
+  Object.keys(def.numeros).forEach(function(k) { item[k] = numeroReporte_(fila[def.numeros[k]]); });
+  Object.keys(def.fechas).forEach(function(k) { item[k] = textoReporte_(fila[def.fechas[k]]); });
+  var principal = def.fechaPrincipal ? item[def.fechaPrincipal] : item.fecha;
+  item.fecha = principal || textoReporte_(origen['Fecha académica']);
+  item.ciclo = cicloReporte_(origen['Ciclo de contribución']);
+  if (def.ranking) item.ranking = textoReporte_(fila[def.ranking]);
+  if (item.pais !== undefined) item.lugar = [item.ciudad, item.pais].filter(Boolean).join(', ');
+  return item;
+}
+
+// CA15/CA16: arma los investigadores desde la BD de la instancia. La persona se une a
+// sus filas por SYS - Orígenes (ID investigador Empiria + Tabla destino + ID registro
+// destino); se omite lo dado de baja (SYS - Bajas Aprobada → ID origen).
+function leerInvestigadoresInstancia_(abierta) {
+  var libro;
+  try { libro = SpreadsheetApp.openById(abierta.ids.bd); }
+  catch (e) { olvidarInstancia_(abierta.id); throw new Error('REPOSITORIO: no se pudo abrir la base de datos de la instancia.'); }
+  var defs = {};
+  pestanasRequeridasInstancia_().bd.forEach(function(d) { defs[d.nombre] = d; });
+  function leer(nombre) { return leerFilasInstancia_(libro, defs[nombre]); }
+
+  var personas = {};
+  leer('SYS - Personas').forEach(function(f) { personas[textoReporte_(f['ID investigador Empiria'])] = textoReporte_(f['Nombre de presentación']); });
+  var dadosDeBaja = {};
+  leer('SYS - Bajas').forEach(function(f) { if (textoReporte_(f['Estado']) === 'Aprobada') dadosDeBaja[textoReporte_(f['ID origen'])] = true; });
+  var duenos = {};
+  leer('SYS - Orígenes').forEach(function(f) {
+    if (dadosDeBaja[textoReporte_(f['ID origen'])]) return;
+    duenos[textoReporte_(f['Tabla destino']) + '|' + textoReporte_(f['ID registro destino'])] = f;
+  });
+
+  var porPersona = {}, orden = [];
+  leer('DB - Reg. Investigador').forEach(function(f) {
+    var origenFicha = duenos['DB - Reg. Investigador|' + textoReporte_(f['ID'])];
+    var persona = origenFicha && textoReporte_(origenFicha['ID investigador Empiria']);
+    if (!persona) return;
+    var nombre = [textoReporte_(f['Nombres']), textoReporte_(f['Apellidos'])].filter(Boolean).join(' ') || personas[persona] || '';
+    if (!nombre) return;
+    var dias = DIAS_REPORTE_.filter(function(d) { return /^(s[ií]|x|1|true|disponible)$/i.test(textoReporte_(f[d[0]])); }).map(function(d) { return d[1]; });
+    if (!porPersona[persona]) orden.push(persona);
+    porPersona[persona] = {
+      id: persona, nombre: nombre, correo: textoReporte_(f['Correo']), dedicacion: textoReporte_(f['Tipo de dedicación']),
+      categoria: textoReporte_(f['Categoría']), carrera: textoReporte_(f['Carrera profesional']),
+      renacytCodigo: textoReporte_(f['Código RENACYT']), renacytGrupo: textoReporte_(f['Grupo y nivel RENACYT']),
+      renacytNivel: textoReporte_(f['Nivel clasificación RENACYT']), ctivitaeUrl: textoReporte_(f['CTIVITAE']),
+      linea1: textoReporte_(f['Línea de investigación 1']), linea2: textoReporte_(f['Línea de investigación 2']),
+      linea3: textoReporte_(f['Línea de investigación 3']), dias: dias,
+      publicaciones: [], proyectos: [], eventos: [], entregas: [], grupos: [], semilleros: []
+    };
+  });
+  Object.keys(TABLAS_REPORTE_).forEach(function(nombre) {
+    var def = TABLAS_REPORTE_[nombre];
+    leer(nombre).forEach(function(f) {
+      var id = textoReporte_(f['ID']);
+      var origen = duenos[nombre + '|' + id];
+      var inv = origen && porPersona[textoReporte_(origen['ID investigador Empiria'])];
+      if (inv) inv[def.coleccion].push(contribucionReporte_(def, f, id, origen));
+    });
+  });
+  return orden.map(function(id) { return porPersona[id]; });
 }
 
 // FIN: Consulta y validación de datos para reportes

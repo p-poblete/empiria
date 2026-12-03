@@ -1,8 +1,8 @@
 // El operador prepara las referencias mientras la copia todavía es borrador.
 // Los selectores muestran ID · título/nombre; la lectura resuelve el ID y vuelve
 // a contrastarlo con identidad y relaciones persistidas en el servidor.
-function prepararReferenciasEntregaRegistro_(idClase, idTarea, idEntrega) {
-  var contexto = contextoEntregaRegistro_(idClase, idTarea, idEntrega, true);
+function prepararReferenciasEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
+  var contexto = contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, true);
   var bloqueo = LockService.getScriptLock();
   bloqueo.waitLock(30000);
   try {

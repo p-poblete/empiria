@@ -8,14 +8,24 @@ Clase, proyecto y cuenta de prueba están en `datos/registro-prueba.local.json`,
 
 ## Archivo para el editor
 
-Ejecutar `npm run preparar:registro`. Genera en una carpeta temporal:
+Ejecutar `npm run preparar:registro`. Lee `datos/registro-prueba.local.json` (ver `datos/registro-prueba.example.json`), que debe indicar en `idInstancia` el ID de la carpeta de una instancia de Empiria creada desde Configuración. Genera en una carpeta temporal:
 
-- `EmpiriaRegistro.gs`: los siete módulos de registro y funciones privadas de arranque configuradas para la prueba local.
+- `EmpiriaRegistro.gs`: solo las funciones privadas de arranque configuradas para la prueba local. Los siete módulos `Registro*.gs`, `Instancia.gs` e `InstanciaEstructura.gs` ya forman parte del proyecto de la aplicación (`preparar-entrega-alpine.cjs` los incluye).
 - `manifest-requerido.json`: servicio avanzado Classroom y permisos necesarios. Es una referencia para combinar con el manifiesto existente, no para reemplazarlo entero.
 
-En el proyecto de Apps Script proporcionado, añadir un archivo de secuencia de comandos nuevo llamado `EmpiriaRegistro` y pegar el archivo generado. Conservar los archivos existentes. Activar el servicio avanzado **Google Classroom API**, identificador **Classroom**, versión **v1**. Comprobar los permisos del manifiesto existente contra el fragmento generado. No hace falta desplegar la web para ejecutar estas funciones desde el editor.
+En el proyecto de Apps Script proporcionado, añadir un archivo de secuencia de comandos nuevo llamado `EmpiriaRegistro` y pegar el archivo generado. Si existe un `EmpiriaRegistro` anterior que reunía los módulos, sustituirlo: duplicaría las funciones de `Registro*.gs`. Conservar los demás archivos. Activar el servicio avanzado **Google Classroom API**, identificador **Classroom**, versión **v1**. Comprobar los permisos del manifiesto existente contra el fragmento generado. No hace falta desplegar la web para ejecutar estas funciones desde el editor.
 
 Ejecutar con la cuenta docente que administra la clase. Todas las funciones terminan en `_`: no son endpoints de `google.script.run`. El acceso también se comprueba contra la cuenta activa y la lista de administradores configurada.
+
+## Instancia de trabajo: `EMPIRIA_INSTANCIA_EDITOR`
+
+La BD y la plantilla de captura ya no se configuran con `EMPIRIA_BD_ID` ni `EMPIRIA_PLANTILLA_ID`: `configuracionRegistro_(instancia)` toma `Empiria_Base_de_Datos` y `Empiria_Registro` de la instancia validada y exige acceso de edición a su carpeta. Todas las funciones de registro reciben `instancia` (el ID de la carpeta) como primer parámetro. Desde el editor, donde no se pasan argumentos, se usa la Script Property `EMPIRIA_INSTANCIA_EDITOR`:
+
+1. Crear o abrir la instancia desde Configuración y copiar el ID de su carpeta (la parte final de `…/folders/ID`).
+2. En el editor, **Configuración del proyecto → Propiedades del script → Añadir propiedad**: nombre `EMPIRIA_INSTANCIA_EDITOR`, valor el ID. `empiriaConfigurarPrueba_` también la fija a partir de `idInstancia`.
+3. Si falta, las funciones de entrada fallan con `INSTANCIA: falta EMPIRIA_INSTANCIA_EDITOR`. Pasar `null` como instancia equivale a usar esa propiedad.
+
+`EMPIRIA_ADMINISTRADORES` se mantiene: solo las cuentas de esa lista pueden ejecutar el registro.
 
 ## Recorrido de prueba
 
@@ -39,7 +49,7 @@ Ejecutar con la cuenta docente que administra la clase. Todas las funciones term
 
 ## Bajas
 
-El operador puede ejecutar desde el editor `solicitarBajaRegistro_(idOrigen, motivo)` y después `resolverBajaRegistro_(idSolicitud, aprobar, motivo)`. La solicitud se registra en `SYS - Bajas` y una resolución no se sobrescribe. Una baja aprobada impide que una nueva recolección reactive ese origen, sin eliminar los datos históricos. El futuro lector real de CU-005 deberá excluir esos orígenes; el reporte demo actual no consulta estas tablas.
+El operador puede ejecutar desde el editor `solicitarBajaEditorRegistro_(idOrigen, motivo)` y después `resolverBajaEditorRegistro_(idSolicitud, aprobar, motivo)`; la recolección tiene `recolectarEntregaEditorRegistro_(idClase, idTarea, idEntrega)`. Las tres leen `EMPIRIA_INSTANCIA_EDITOR` (equivalen a pasar `null` como instancia a las funciones sin sufijo `Editor`). La solicitud se registra en `SYS - Bajas` y una resolución no se sobrescribe. Una baja aprobada impide que una nueva recolección reactive ese origen, sin eliminar los datos históricos. El lector real de CU-005 excluye esos orígenes.
 
 ## Alcance de esta implementación
 

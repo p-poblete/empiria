@@ -16,7 +16,7 @@
       // inesperado se marcan como Fallido y quedan registradas en auditoría.
       rescatarTransaccionesColgadas();
 
-      // CICLO_VIGENTE de Spring (consultado en doGet) define el ciclo inicial.
+      // CICLO_VIGENTE de la instancia (leído en doGet) define el ciclo inicial.
       var vigente = cicloInicialSistema();
       if (vigente !== cicloReporte()) selectCiclo(vigente, 'ACTIVO');
       renderizarPlantillas();
@@ -227,7 +227,7 @@
     plantillas: { subtitulo: 'Documentos base para tus actividades de seguimiento.', titulo: 'Módulo de Plantillas Base', alEntrar: renderizarPlantillas },
     tareas: { subtitulo: 'Gestión e integración con Google Classroom.', titulo: 'Módulo de Tareas', alEntrar: function() { actualizarUICiclo(); Alpine.store('tareas').cargarPlantillas(); } },
     reportes: { subtitulo: 'Indicadores y producción científica de los investigadores.', titulo: 'Módulo de Reportes de Investigación', alEntrar: inicializarModuloReportes },
-    configuracion: { subtitulo: 'Parámetros y catálogos servidos por Spring Boot.', titulo: 'Configuración del sistema', alEntrar: function() { Alpine.store('sistema').cargarCatalogos(); } }
+    configuracion: { subtitulo: 'Parámetros y catálogos de la instancia.', titulo: 'Configuración del sistema', alEntrar: function() { Alpine.store('sistema').cargarCatalogos(); } }
   };
 
   // Puente para los flujos existentes; Alpine es el único dueño de la vista activa.
@@ -460,8 +460,8 @@
     return unicosReporte(inv.lineas || [inv.linea1, inv.linea2]);
   }
 
-  // Invocación REST 3: las opciones de carrera y línea provienen del catálogo de
-  // Spring cuando está disponible; si no, de los valores presentes en los datos.
+  // Las opciones de carrera y línea provienen del catálogo de la instancia
+  // cuando está disponible; si no, de los valores presentes en los datos.
   function opcionesCatalogoReporte(nombre, respaldo, filtro) {
     var lista = Alpine.store('sistema').catalogo(nombre);
     if (!lista.length) return respaldo;

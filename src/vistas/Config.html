@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configuración de Empiria</title>
+  <?!= include('Estilos'); ?>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+  <script>
+    // Motivo por el que doGet sirvió Config en lugar de la aplicación.
+    window.EMPIRIA_MOTIVO = <?!= motivo ?>;
+  </script>
+</head>
+<body x-data class="text-slate-800 antialiased min-h-screen flex items-center justify-center p-4">
+  <main class="glass-card rounded-2xl p-8 max-w-lg w-full space-y-6 border border-slate-200 shadow-lg">
+    <header>
+      <h1 class="marca-editorial" translate="no">Empiria</h1>
+      <h2 class="text-lg font-bold text-slate-900 mt-1">Configuración de Empiria</h2>
+    </header>
+
+    <p x-show="$store.config.motivoTexto" x-text="$store.config.motivoTexto" role="alert" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3"></p>
+
+    <section aria-labelledby="titulo-abrir" class="space-y-3">
+      <h3 id="titulo-abrir" class="font-bold text-slate-900">Abrir instancia existente</h3>
+      <form @submit.prevent="$store.config.consultar()" class="space-y-3">
+        <label for="campo-instancia" class="block text-sm text-slate-700">URL o ID de la carpeta de Drive</label>
+        <input id="campo-instancia" type="text" x-model="$store.config.texto" autocomplete="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+        <button type="submit" :disabled="$store.config.ocupado || !$store.config.texto.trim()" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Comprobar</button>
+      </form>
+      <div role="status" aria-live="polite" class="text-sm space-y-2">
+        <p x-show="$store.config.ocupado">Procesando…</p>
+        <p x-show="$store.config.mensaje" x-text="$store.config.mensaje" :class="$store.config.url ? 'text-emerald-800' : 'rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900'"></p>
+        <p x-show="$store.config.faltantes.length" class="font-semibold text-slate-900">Falta o no es válido:</p>
+        <ul x-show="$store.config.faltantes.length" class="list-disc pl-5">
+          <template x-for="f in $store.config.faltantes" :key="f"><li x-text="f"></li></template>
+        </ul>
+        <a x-show="$store.config.url" :href="$store.config.url" target="_top" class="inline-block font-semibold text-sky-700 underline">Abrir Empiria con esta instancia</a>
+      </div>
+    </section>
+
+    <section x-show="$store.config.puedeReparar" aria-labelledby="titulo-reparar" class="space-y-2">
+      <h3 id="titulo-reparar" class="font-bold text-slate-900">Completar la instancia</h3>
+      <p class="text-sm text-slate-600">Crea solo lo que falta; no modifica filas ni pestañas existentes.</p>
+      <button type="button" @click="$store.config.reparar()" :disabled="$store.config.ocupado" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Generar lo que falta</button>
+    </section>
+
+    <section aria-labelledby="titulo-crear" class="space-y-3">
+      <h3 id="titulo-crear" class="font-bold text-slate-900">Crear instancia</h3>
+      <form @submit.prevent="$store.config.crear()" class="space-y-3">
+        <label for="campo-nombre" class="block text-sm text-slate-700">Nombre (1 a 80 caracteres)</label>
+        <input id="campo-nombre" type="text" x-model="$store.config.nombre" maxlength="80" autocomplete="off" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+        <label class="flex items-center gap-2 text-sm text-slate-700">
+          <input id="campo-ejemplo" type="checkbox" x-model="$store.config.ejemplo" aria-describedby="ayuda-ejemplo">
+          Incluir datos de ejemplo
+        </label>
+        <p id="ayuda-ejemplo" class="text-sm text-slate-600">Añade investigadores ficticios (IDs DEMO-) para ver Reportes con datos.</p>
+        <button type="submit" :disabled="$store.config.ocupado || !$store.config.nombre.trim()" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Crear instancia</button>
+      </form>
+    </section>
+  </main>
+
+  <?!= include('Reactivos'); ?>
+  <script>
+    document.addEventListener('alpine:init', function() {
+      var MOTIVOS = {
+        sin_instancia: 'Aún no hay una instancia seleccionada.',
+        formato: 'El identificador de la instancia no tiene un formato válido.',
+        sin_acceso: 'Instancia no encontrada o sin acceso.',
+        incompleta: 'La instancia está incompleta.',
+        ambigua: 'La instancia es ambigua: hay elementos duplicados en la carpeta. Deja solo uno de cada nombre en Drive y vuelve a comprobar.',
+        ajena: 'La base de datos pertenece a otra carpeta. Usa la carpeta original o elimina esa copia y vuelve a comprobar.'
+      };
+      var inicial = window.EMPIRIA_MOTIVO || {};
+      function motivoDe(estado) { return MOTIVOS[estado] || ''; }
+      Alpine.store('config', {
+        texto: inicial.id || '',
+        nombre: '',
+        ejemplo: false,
+        ocupado: false,
+        mensaje: '',
+        faltantes: [].concat(inicial.faltantes || [], inicial.invalidos || []),
+        url: '',
+        estado: inicial.estado || '',
+        editable: !!inicial.editable,
+        idInstancia: inicial.id || '',
+        motivoTexto: motivoDe(inicial.estado),
+        get puedeReparar() { return this.estado === 'incompleta' && this.editable && this.idInstancia !== '' && this.reparables > 0; },
+        reparables: (inicial.faltantes || []).length,
+        aplicar: function(r) {
+          this.faltantes = (r.faltantes || []).concat(r.invalidos || []);
+          this.reparables = (r.faltantes || []).length;
+          this.estado = r.estado;
+          this.editable = !!r.editable;
+          this.idInstancia = r.id || '';
+          this.url = r.estado === 'ok' ? r.url : '';
+          this.motivoTexto = '';
+          this.mensaje = r.estado === 'ok' ? 'Instancia válida: ' + r.nombre + '.' : motivoDe(r.estado);
+          if (r.estado === 'incompleta' && !r.editable) this.mensaje += ' Tu acceso es de solo lectura: pide a un editor que la complete.';
+        },
+        ejecutar: function(endpoint, args, alCompletar) {
+          var self = this;
+          self.ocupado = true; self.mensaje = ''; self.faltantes = []; self.url = ''; self.motivoTexto = '';
+          return llamarServidor(endpoint, args).then(function(r) {
+            self.aplicar(r);
+            if (alCompletar) alCompletar(r);
+          }).catch(function(error) {
+            self.mensaje = 'No se pudo completar la operación: ' + (error && error.message ? error.message : error);
+          }).then(function() { self.ocupado = false; });
+        },
+        consultar: function() { return this.ejecutar('consultarInstancia', [this.texto]); },
+        crear: function() {
+          var self = this;
+          return this.ejecutar('crearInstancia', [this.nombre.trim(), this.ejemplo], function(r) { self.texto = r.id; });
+        },
+        reparar: function() { return this.ejecutar('repararInstancia', [this.idInstancia]); }
+      });
+    });
+  </script>
+</body>
+</html>

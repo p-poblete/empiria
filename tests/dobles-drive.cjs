@@ -1,0 +1,109 @@
+// Dobles en memoria de DriveApp, SpreadsheetApp, Session y MimeType para las pruebas de instancias.
+const HOJAS = 'application/vnd.google-apps.spreadsheet';
+const iterador = lista => { let i = 0; return { hasNext: () => i < lista.length, next: () => lista[i++] }; };
+
+function crearDrive(opciones = {}) {
+  const urlArchivo = opciones.urlArchivo || (id => 'https://docs.google.com/spreadsheets/d/' + id + '/edit');
+  let contador = 0;
+  const nuevoId = prefijo => prefijo + String(++contador).padStart(20, '0');
+  const carpetas = new Map(), archivos = new Map(), libros = new Map();
+  const estado = { escrituras: 0, acceso: 'OWNER', carpetasCreadas: 0 };
+
+  function envolverCarpeta(datos) {
+    const c = {
+      datos,
+      getId: () => datos.id,
+      getName: () => datos.nombre,
+      isTrashed: () => !!datos.papelera,
+      getAccess: () => estado.acceso,
+      getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
+      createFolder(nombre) { estado.carpetasCreadas++; return crearCarpeta(nombre, datos.id); },
+      getFoldersByName: nombre => iterador([...carpetas.values()].filter(f => f.padre === datos.id && f.nombre === nombre && !f.papelera).map(f => f.api)),
+      getFilesByName: nombre => iterador([...archivos.values()].filter(a => a.padre === datos.id && a.nombre === nombre && !a.papelera).map(a => a.api))
+    };
+    datos.api = c;
+    return c;
+  }
+  function crearCarpeta(nombre, padre, id) {
+    const datos = { id: id || nuevoId('F'), nombre, padre };
+    carpetas.set(datos.id, datos);
+    return envolverCarpeta(datos);
+  }
+  function crearArchivo(nombre, mime, padre, libro) {
+    const datos = { id: libro ? libro.id : nuevoId('A'), nombre, mime, padre, libro };
+    datos.api = {
+      getId: () => datos.id, getName: () => datos.nombre, isTrashed: () => !!datos.papelera, getMimeType: () => datos.mime, getUrl: () => urlArchivo(datos.id),
+      getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
+      moveTo(carpeta) { datos.padre = carpeta.getId(); return datos.api; },
+      setTrashed(v) { datos.papelera = v; }
+    };
+    archivos.set(datos.id, datos);
+    return datos.api;
+  }
+  const raiz = crearCarpeta('Mi unidad', null);
+
+  function crearHoja(libro, nombre) {
+    const celdas = new Map();
+    const h = { nombre, oculta: false, maxFilas: 1000, maxColumnas: 26, ocultas: [], formatos: [], validaciones: [], celdas };
+    h.api = {
+      getName: () => h.nombre, getMaxRows: () => h.maxFilas, getMaxColumns: () => h.maxColumnas,
+      insertColumnsAfter(_, n) { h.maxColumnas += n; },
+      getLastRow: () => Math.max(0, ...[...celdas.keys()].filter(k => celdas.get(k) !== '').map(k => +k.split(',')[0])),
+      getLastColumn: () => Math.max(0, ...[...celdas.keys()].filter(k => celdas.get(k) !== '').map(k => +k.split(',')[1])),
+      hideSheet() { h.oculta = true; }, setFrozenRows() {}, hideColumns(c, n) { h.ocultas.push([c, n]); },
+      protect() { const p = { setDescription(d) { h.proteccion = d; return p; }, setWarningOnly() { return p; } }; return p; },
+      getRange(f, c, nf = 1, nc = 1) {
+        if (f + nf - 1 > h.maxFilas || c + nc - 1 > h.maxColumnas) throw new Error('Rango fuera de la cuadrícula');
+        const r = {
+          getValues: () => Array.from({ length: nf }, (_, i) => Array.from({ length: nc }, (_, j) => celdas.has(`${f + i},${c + j}`) ? celdas.get(`${f + i},${c + j}`) : '')),
+          setValues(m) { estado.escrituras++; h.libro.escrituras++; m.forEach((fila, i) => fila.forEach((v, j) => celdas.set(`${f + i},${c + j}`, v))); return r; },
+          setValue(v) { return r.setValues([[v]]); },
+          setNumberFormat(x) { h.formatos.push(x); return r; }, setFontWeight() { return r; },
+          setDataValidation(v) { h.validaciones.push(v); return r; }
+        };
+        return r;
+      }
+    };
+    h.libro = libro;
+    return h;
+  }
+  function crearLibro(nombre) {
+    const id = nuevoId('S');
+    const libro = { id, hojas: [], escrituras: 0 };
+    libro.api = {
+      getId: () => id,
+      getUrl: () => urlArchivo(id),
+      getSheets: () => libro.hojas.map(h => h.api),
+      getSheetByName: n => (libro.hojas.find(h => h.nombre === n) || {}).api || null,
+      insertSheet(n) { const h = crearHoja(libro, n); libro.hojas.push(h); return h.api; },
+      deleteSheet(api) { libro.hojas = libro.hojas.filter(h => h.api !== api); }
+    };
+    libro.api.insertSheet('Hoja 1');
+    libros.set(id, libro);
+    crearArchivo(nombre, HOJAS, raiz.getId(), libro);
+    return libro;
+  }
+  const DriveApp = {
+    Permission: { OWNER: 'OWNER', EDIT: 'EDIT', VIEW: 'VIEW', COMMENT: 'COMMENT', ORGANIZER: 'ORGANIZER', FILE_ORGANIZER: 'FILE_ORGANIZER', NONE: 'NONE' },
+    getRootFolder: () => raiz,
+    getFolderById(id) { if (!carpetas.has(id)) throw new Error('No encontrado'); return carpetas.get(id).api; },
+    getFileById(id) { if (!archivos.has(id)) throw new Error('No encontrado'); return archivos.get(id).api; }
+  };
+  const SpreadsheetApp = {
+    create: nombre => crearLibro(nombre).api,
+    openById(id) { if (!libros.has(id)) throw new Error('No encontrado'); return libros.get(id).api; },
+    newDataValidation: () => { const v = { lista: null }; const b = { requireValueInList(l) { v.lista = l; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
+  };
+  return {
+    DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, Session: { getEffectiveUser: () => ({ getEmail: () => 'u@example.com' }) },
+    estado, libros, archivos, carpetas,
+    // Ayudas de prueba
+    carpeta: id => carpetas.get(id),
+    librosDe: id => [...archivos.values()].filter(a => a.padre === id && a.libro).map(a => a.libro),
+    libroPorNombre: (id, nombre) => [...archivos.values()].find(a => a.padre === id && a.nombre === nombre && a.libro).libro,
+    agregarArchivoHojas: (idCarpeta, nombre) => { const l = crearLibro(nombre); archivos.get(l.id).padre = idCarpeta; return l; },
+    carpetaNueva: (nombre, id) => crearCarpeta(nombre, raiz.getId(), id).getId()
+  };
+}
+
+module.exports = { crearDrive, HOJAS };

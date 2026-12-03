@@ -1,5 +1,6 @@
 // CU-002: catálogo de demostración. No consulta archivos privados ni Classroom.
-function obtenerPlantillasTarea(ciclo) {
+function obtenerPlantillasTarea(instancia, ciclo) {
+  abrirInstancia_(instancia);
   if (!/^Ciclo 20\d{2}-(I|II)$/.test(ciclo || '')) throw new Error('Ciclo inválido.');
   return { ciclo: ciclo, plantillas: [
     { id: 'P1', nombre: 'Plantilla_Base_Proyectos_v1', extension: '.gsheet', fechaSubida: '15/03/2026', numHojas: 5, hojas: ['Hoja1', 'Hoja2', 'Hoja3', 'Hoja4', 'Hoja5'], estado: 'disponible', cicloAsociado: null, urlSheets: 'https://docs.google.com/spreadsheets/d/1abcDEMO123/edit' },
@@ -31,7 +32,8 @@ function validarOperacionDemo_(id) {
   if (!/^[a-zA-Z0-9-]{10,100}$/.test(id || '')) throw new Error('Identificador de operación inválido.');
 }
 
-function publicarActividadDemo(datos, opciones) {
+function publicarActividadDemo(instancia, datos, opciones) {
+  abrirInstancia_(instancia);
   datos = datos || {};
   opciones = opciones || {};
   validarOperacionDemo_(datos.idOperacion);
@@ -47,7 +49,7 @@ function publicarActividadDemo(datos, opciones) {
     var entrega = new Date(datos.fecha + 'T' + datos.hora + ':00-05:00');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha || '') || !/^\d{2}:\d{2}$/.test(datos.hora || '') || isNaN(entrega.getTime()) || entrega <= new Date() || entrega > new Date('2026-12-31T23:59:59-05:00')) throw new Error('VALIDACION: fecha fuera del periodo permitido (hora de Lima).');
     if (new Date(entrega.getTime() - 5 * 60 * 60 * 1000).toISOString().slice(0, 16) !== datos.fecha + 'T' + datos.hora) throw new Error('VALIDACION: fecha de calendario inválida.');
-    var plantilla = obtenerPlantillasTarea(datos.ciclo).plantillas.find(function(p) { return p.id === datos.plantillaId; });
+    var plantilla = obtenerPlantillasTarea(instancia, datos.ciclo).plantillas.find(function(p) { return p.id === datos.plantillaId; });
     if (!plantilla || plantilla.estado !== 'disponible') throw new Error('VALIDACION: plantilla no disponible en el catálogo del servidor.');
     var inicio = plantilla.hojas.indexOf(datos.hojaInicial);
     var fin = plantilla.hojas.indexOf(datos.hojaFinal);
@@ -62,7 +64,8 @@ function publicarActividadDemo(datos, opciones) {
   });
 }
 
-function cancelarActividadDemo(idOperacion, sesion) {
+function cancelarActividadDemo(instancia, idOperacion, sesion) {
+  abrirInstancia_(instancia);
   validarOperacionDemo_(idOperacion);
   return conRegistroDemo_(sesion, function(registro) {
     // Se registra incluso si la cancelación llegó antes que publicarActividadDemo.

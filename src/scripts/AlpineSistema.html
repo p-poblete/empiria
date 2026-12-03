@@ -1,4 +1,4 @@
-<!-- Estado reactivo de parámetros y catálogos servidos por Spring Boot. -->
+<!-- Estado reactivo de parámetros y catálogos de la instancia (CFG - …). -->
 <script>
   var CATALOGOS_SISTEMA = [
     { nombre: 'facultades', titulo: 'Facultades', columnas: [['id', 'ID'], ['descripcion', 'Descripción'], ['siglas', 'Siglas']] },
@@ -47,14 +47,10 @@
         return valor ? 'Ciclo ' + valor : '';
       },
 
-      // Enlace a la carpeta de plantillas configurada en Spring (ID_CARPETA_PLANTILLAS).
+      // Subcarpeta Plantillas de la instancia, resuelta por el servidor en doGet.
       get urlCarpetaPlantillas() {
-        var id = this.valor('ID_CARPETA_PLANTILLAS');
-        return /^[A-Za-z0-9_-]{10,100}$/.test(id) ? 'https://drive.google.com/drive/folders/' + id : '';
-      },
-
-      get carpetaEsEjemplo() {
-        return /^DEMO-/.test(this.valor('ID_CARPETA_PLANTILLAS'));
+        var url = window.EMPIRIA_INSTANCIA && window.EMPIRIA_INSTANCIA.urlPlantillas;
+        return /^https:\/\/drive\.google\.com\/drive\/folders\/[A-Za-z0-9_-]+$/.test(url || '') ? url : '';
       },
 
       get grupos() {
@@ -70,8 +66,8 @@
       get origenTexto() {
         if (!this.origen) return '';
         var fecha = this.actualizado ? new Date(this.actualizado) : null;
-        return (this.origen === 'doGet' ? 'Consultados en doGet al ingresar' : 'Consultados de nuevo desde la vista') +
-          ' · versión ' + this.version + (fecha && !isNaN(fecha) ? ' · modificados ' + fecha.toLocaleString('es-PE') : '');
+        return (this.origen === 'doGet' ? 'Leídos de la instancia al ingresar' : 'Leídos de nuevo desde la vista') +
+          (fecha && !isNaN(fecha) ? ' · modificados ' + fecha.toLocaleString('es-PE') : '');
       },
 
       cambiado: function(codigo) {
@@ -91,7 +87,7 @@
         }
       },
 
-      // Invocación REST 2: PUT /api/parametros/{codigo}.
+      // Guarda en CFG - Parámetros; el servidor revalida código, valor y permiso.
       guardar: async function(codigo) {
         if (this.guardando || !this.cambiado(codigo)) return;
         this.guardando = codigo;
@@ -101,7 +97,7 @@
           var indice = this.parametros.findIndex(function(p) { return p.codigo === codigo; });
           if (indice >= 0) this.parametros.splice(indice, 1, actualizado);
           this.borradores[codigo] = actualizado.valor;
-          this.avisos[codigo] = { tipo: 'ok', texto: 'Guardado en Spring Boot.' };
+          this.avisos[codigo] = { tipo: 'ok', texto: 'Guardado en la instancia.' };
         } catch (error) {
           this.avisos[codigo] = { tipo: 'error', texto: String(error.message || error) };
         } finally {
@@ -114,7 +110,7 @@
         this.avisos[codigo] = null;
       },
 
-      // Invocación REST 3: GET /api/catalogos. Nunca lanza; devuelve null si falla.
+      // Lee CFG - Catálogos. Nunca lanza; devuelve null si falla.
       cargarCatalogos: function(forzar) {
         if (this._promesa && !forzar) return this._promesa;
         if (this.catalogos && !forzar) return Promise.resolve(this.catalogos);

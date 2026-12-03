@@ -26,6 +26,26 @@ Las llamadas `include('…')` y `createTemplateFromFile('Index')` conservan los 
 
 Previsualiza mediante **Deploy → Test deployments** con un despliegue de aplicación web. Abrir `Index.html` directamente no evalúa las inclusiones del servidor. No hay compilación de la aplicación; las pruebas locales se describen abajo.
 
+## Instancias
+
+Cada ejecución opera sobre una **instancia**: una carpeta de Drive cuyo ID llega como `?instancia=ID` en la URL de la aplicación. Sin ese parámetro, o con una carpeta inválida o incompleta, `doGet` sirve la vista `Config` («Configuración de Empiria»), que permite crear una instancia nueva, abrir una existente pegando su URL o ID, y generar lo que falte. Una instancia contiene `Empiria_Base_de_Datos` (tablas `DB - …`, `ACT - …`, `SYS - …`, `CFG - Parámetros`, `CFG - Catálogos` y `SYS - Instancia`), `Empiria_Registro` y las subcarpetas `Plantillas` y `Consolidados`.
+
+Todos los endpoints de la app reciben el ID de la instancia como primer argumento (`llamarServidor` lo antepone) y la revalidan en el servidor. Parámetros y catálogos se leen y guardan en la instancia; Plantillas enlaza su subcarpeta y los consolidados se crean en `Consolidados`. El despliegue previsto es *Ejecutar como: usuario que accede*, con los ámbitos `drive` y `spreadsheets`: cada usuario autoriza el acceso a su Drive y solo abre las carpetas a las que tiene acceso. Con acceso de lector, la app funciona, pero guardar un parámetro o crear un consolidado responde `PERMISO: solo lectura`. Diseño completo en la [especificación](docs/spec.md).
+
+**Datos de ejemplo.** Al crear una instancia, la casilla «Incluir datos de ejemplo» siembra los investigadores de `BaseDatos.gs` como filas `DEMO-…` en `DB - …`, `SYS - Personas` y `SYS - Orígenes`. **Reportes** usa el lector real (`obtenerDatosReportes(instancia, …)`, ver [mapeo CU-005](docs/MAPEO_SHEETS_CU005.md)): lee las tablas de la instancia, excluye las bajas aprobadas y, con una BD sin filas, muestra el estado vacío. Ya no se lee `BASE_DATOS_EMPIRIA`.
+
+**Desde el editor.** Las funciones privadas `Registro*_` toman la instancia de la Script Property `EMPIRIA_INSTANCIA_EDITOR` (ver la [guía de prueba](docs/PRUEBA_REGISTRO_CLASSROOM.md)).
+
+**Recorrido real en Apps Script (a cargo del usuario):**
+
+1. Copiar `src/` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar `drive` y `spreadsheets`.
+2. Abrir la URL sin parámetros: debe verse Config.
+3. Crear una instancia con la casilla de datos de ejemplo; abrir el enlace `?instancia=ID`.
+4. Comprobar Reportes con los investigadores `DEMO-`, Configuración (guardar `CICLO_VIGENTE`), Plantillas y un consolidado.
+5. Borrar una pestaña de la BD, recargar y usar «Generar lo que falta».
+6. Con otra cuenta con acceso de lector, comprobar `PERMISO: solo lectura` al guardar.
+7. Fijar `EMPIRIA_INSTANCIA_EDITOR` y ejecutar `prepararPruebaRegistro_` desde el editor.
+
 ## Actualización con Alpine.js
 
 El [plan de migración](docs/PLAN_MIGRACION_ALPINE.md) recoge las etapas, criterios de evaluación y estado de avance para CU-002 y CU-005. Ambos CUs incorporan navegación, estados de carga y poblamiento reactivo con Alpine 3.17.5. La [guía del código](docs/GUIA_ALPINE.md) explica el recorrido de cada petición y las directivas utilizadas.
@@ -36,11 +56,9 @@ Al copiar esta versión al editor de Apps Script, incluye los HTML `Navegacion`,
 
 La explicación del funcionamiento está disponible en [Markdown](docs/EXPLICACION_ENTREGA_ALPINE.md) y [PDF](docs/EXPLICACION_ENTREGA_ALPINE.pdf): arquitectura, navegación, puente con Apps Script, carga, recorrido de ambos CUs y preguntas individuales.
 
-El servidor está separado en `Código.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `BaseDatos.gs` e `IntegracionSpring.gs`. Para preparar los seis GS y veintidós HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
+El servidor está separado en `Código.gs`, `Instancia.gs`, `InstanciaEstructura.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `BaseDatos.gs` y los módulos `Registro*.gs`. Para preparar todos los GS y HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
 
-## Integración con Spring Boot
-
-`servicios-rest/` contiene los servicios REST de parámetros y catálogos (Spring Boot 4, Java 21). Apps Script los invoca desde `doGet`, la vista Configuración y Reportes. Ver [la guía de integración](docs/INTEGRACION_SPRING.md) para ejecutarlos en Codespaces y configurar la URL.
+`servicios-rest/` (Spring Boot) queda en el repositorio **sin uso**: la aplicación ya no lo llama y no forma parte de las pruebas. Parámetros y catálogos viven en la instancia.
 
 ## Pruebas locales
 
@@ -61,7 +79,7 @@ La publicación es una simulación de Classroom; el acceso de demostración no a
 
 El [flujo de registro](docs/FLUJO_REGISTRO_CLASSROOM.md) define la distribución de copias individuales, captura, recolección y consulta. Los módulos privados `src/servidor/Registro*.gs` preparan una prueba individual de Classroom y validan/importan datos a Sheets con IDs persistentes y bajas lógicas. Todavía no están conectados a los botones de la demo. La prueba manual en Google confirmó configuración, creación de borrador y diagnóstico de estructura/protecciones; siguen pendientes la edición con cuenta investigadora y la recolección real.
 
-El [contrato de Sheets](docs/esquema-sheets.json) recoge las tablas y encabezados; la [guía de prueba real](docs/PRUEBA_REGISTRO_CLASSROOM.md) explica configuración, permisos y límites. `npm run preparar:registro` genera un archivo para el editor a partir de `datos/registro-prueba.local.json`, ignorado por Git; para otra instalación usa `datos/registro-prueba.example.json`. El archivo generado reúne los siete módulos: no cargar ambos formatos simultáneamente.
+El [contrato de Sheets](docs/esquema-sheets.json) recoge las tablas y encabezados; la [guía de prueba real](docs/PRUEBA_REGISTRO_CLASSROOM.md) explica configuración, permisos y límites. `npm run preparar:registro` genera las funciones de arranque para el editor a partir de `datos/registro-prueba.local.json`, ignorado por Git; para otra instalación usa `datos/registro-prueba.example.json`. Los módulos `Registro*.gs` ya forman parte del proyecto; la instancia de trabajo se fija con la Script Property `EMPIRIA_INSTANCIA_EDITOR`.
 
 ## Probar sin Apps Script
 

@@ -114,14 +114,14 @@ test('la baja requiere solicitud y resolución y no se revierte al recolectar ot
   const e = entorno();
   e.s.recolectarEntregaRegistro_();
   const origen = e.bdHojas['SYS - Orígenes'].datos[1][0];
-  const solicitud = e.s.solicitarBajaRegistro_(origen, 'Registro de prueba descartado');
-  assert.equal(e.s.solicitarBajaRegistro_(origen, 'Reintento').idSolicitud, solicitud.idSolicitud);
-  assert.equal(e.s.resolverBajaRegistro_(solicitud.idSolicitud, true, 'Baja verificada').borradoFisico, false);
+  const solicitud = e.s.solicitarBajaRegistro_('inst', origen, 'Registro de prueba descartado');
+  assert.equal(e.s.solicitarBajaRegistro_('inst', origen, 'Reintento').idSolicitud, solicitud.idSolicitud);
+  assert.equal(e.s.resolverBajaRegistro_('inst', solicitud.idSolicitud, true, 'Baja verificada').borradoFisico, false);
   const previo = JSON.stringify(e.bdHojas['DB - Journal'].datos);
   const r = e.s.recolectarEntregaRegistro_();
   assert.equal(r.avisos[0].codigo, 'REGISTRO_RETIRADO');
   assert.equal(JSON.stringify(e.bdHojas['DB - Journal'].datos), previo);
-  assert.throws(() => e.s.resolverBajaRegistro_(solicitud.idSolicitud, false, 'Reescribir resolución'), /NO_PENDIENTE/);
+  assert.throws(() => e.s.resolverBajaRegistro_('inst', solicitud.idSolicitud, false, 'Reescribir resolución'), /NO_PENDIENTE/);
 });
 
 test('cambiar el archivo de una entrega ya vinculada se rechaza', () => {
@@ -135,7 +135,7 @@ test('cambiar el archivo de una entrega ya vinculada se rechaza', () => {
 
 test('la preparación crea un borrador individual y al repetir no duplica tarea ni asignaciones', () => {
   const e = entorno();
-  const propiedades = new Map([['EMPIRIA_PRUEBA_CONFIG', JSON.stringify({ idClase: 'clase', correoInvestigador: 'persona@example.test', ciclo: 'Ciclo 2026-II' })]]);
+  const propiedades = new Map([['EMPIRIA_INSTANCIA_EDITOR', 'inst'], ['EMPIRIA_PRUEBA_CONFIG', JSON.stringify({ idClase: 'clase', correoInvestigador: 'persona@example.test', ciclo: 'Ciclo 2026-II' })]]);
   e.s.PropertiesService = { getScriptProperties: () => ({ getProperty: k => propiedades.get(k) || null, setProperty: (k, v) => propiedades.set(k, v) }) };
   let tarea, creadas = 0;
   e.s.Classroom = {
@@ -164,7 +164,7 @@ test('la preparación crea un borrador individual y al repetir no duplica tarea 
 
 test('si la cuenta no pertenece a la clase no prepara plantilla ni crea tarea', () => {
   const e = entorno();
-  e.s.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'EMPIRIA_PRUEBA_CONFIG' ? JSON.stringify({ idClase: 'clase', correoInvestigador: 'persona@example.test', ciclo: 'Ciclo 2026-II' }) : null }) };
+  e.s.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'EMPIRIA_INSTANCIA_EDITOR' ? 'inst' : k === 'EMPIRIA_PRUEBA_CONFIG' ? JSON.stringify({ idClase: 'clase', correoInvestigador: 'persona@example.test', ciclo: 'Ciclo 2026-II' }) : null }) };
   let preparadas = 0;
   e.s.prepararPlantillaRegistro_ = () => { preparadas++; };
   e.s.Classroom = { UserProfiles: { get: () => ({ id: 'usuario' }) }, Courses: { Teachers: { get() {} }, Students: { get() { throw new Error('No pertenece a la clase'); } } } };

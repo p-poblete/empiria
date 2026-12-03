@@ -1,14 +1,23 @@
 // Integración privada para ejecutar desde el editor de Apps Script.
-// Requiere Classroom avanzado y propiedades explícitas; la demo no la invoca.
-function configuracionRegistro_() {
+// Requiere Classroom avanzado y EMPIRIA_ADMINISTRADORES; la demo no la invoca.
+// Desde el editor, la instancia sale de la Script Property EMPIRIA_INSTANCIA_EDITOR.
+function instanciaEditorRegistro_() {
+  var id = PropertiesService.getScriptProperties().getProperty('EMPIRIA_INSTANCIA_EDITOR');
+  if (!id) throw new Error('INSTANCIA: falta EMPIRIA_INSTANCIA_EDITOR');
+  return id;
+}
+
+// `instancia` vacía (ejecución desde el editor) usa EMPIRIA_INSTANCIA_EDITOR.
+function configuracionRegistro_(instancia) {
   var props = PropertiesService.getScriptProperties();
   var correo = Session.getActiveUser().getEmail();
   var administradores = JSON.parse(props.getProperty('EMPIRIA_ADMINISTRADORES') || '[]');
   if (!correo || !Array.isArray(administradores) || administradores.indexOf(correo) === -1) errorRegistro_('ACCESO_DENEGADO');
-  var bd = props.getProperty('EMPIRIA_BD_ID');
-  var plantilla = props.getProperty('EMPIRIA_PLANTILLA_ID');
+  var abierta = abrirInstancia_(instancia || instanciaEditorRegistro_(), true);
+  var bd = abierta.ids.bd;
+  var plantilla = abierta.ids.registro;
   if (!bd || !plantilla || bd === plantilla) errorRegistro_('CONFIGURACION_INVALIDA');
-  return { bd: bd, plantilla: plantilla, correo: correo };
+  return { instancia: abierta.id, bd: bd, plantilla: plantilla, correo: correo };
 }
 
 function tablaRegistro_(libro, nombre) {
@@ -33,8 +42,8 @@ function guardarFilaRegistro_(tabla, objeto, fila) {
   return objeto;
 }
 
-function protegerLibroRegistro_(libro) {
-  var config = configuracionRegistro_();
+function protegerLibroRegistro_(instancia, libro) {
+  var config = configuracionRegistro_(instancia);
   libro.getSheets().forEach(function(hoja) {
     var nombre = hoja.getName();
     var rangos = rangosEditablesRegistro_(nombre, hoja.getMaxRows(), hoja.getMaxColumns());
@@ -51,8 +60,8 @@ function protegerLibroRegistro_(libro) {
   return { archivo: libro.getId(), operador: config.correo, limite: 'El propietario puede cambiar las protecciones.' };
 }
 
-function prepararPlantillaRegistro_(seleccion, nombre) {
-  var config = configuracionRegistro_();
+function prepararPlantillaRegistro_(instancia, seleccion, nombre) {
+  var config = configuracionRegistro_(instancia);
   var secciones = seccionesRegistro_(seleccion);
   var conservar = secciones.principales.concat(secciones.auxiliares);
   var original = SpreadsheetApp.openById(config.plantilla);
@@ -70,7 +79,7 @@ function prepararPlantillaRegistro_(seleccion, nombre) {
       var opciones = seleccion.filter(function(nombre) { return n === 'R - Participantes' || ['R - Proyectos internos', 'R - Semilleros', 'R - Grupo Investigación'].indexOf(nombre) !== -1; });
       hoja.getRange(2, 2, hoja.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(opciones, true).setAllowInvalid(false).build());
     });
-    protegerLibroRegistro_(libro);
+    protegerLibroRegistro_(config.instancia, libro);
     SpreadsheetApp.flush();
     return { idPlantillaTarea: copia.getId(), secciones: secciones, version: ESQUEMA_REGISTRO.version, publicado: false };
   } catch (error) {
@@ -80,8 +89,8 @@ function prepararPlantillaRegistro_(seleccion, nombre) {
   }
 }
 
-function contextoEntregaRegistro_(idClase, idTarea, idEntrega, permitirBorrador) {
-  var config = configuracionRegistro_();
+function contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, permitirBorrador) {
+  var config = configuracionRegistro_(instancia);
   Classroom.Courses.Teachers.get(idClase, 'me');
   var entrega = Classroom.Courses.CourseWork.StudentSubmissions.get(idClase, idTarea, idEntrega);
   // Política inicial explícita: se recolectan solo entregas enviadas.
@@ -109,7 +118,7 @@ function contextoEntregaRegistro_(idClase, idTarea, idEntrega, permitirBorrador)
   if (archivos.length !== 1) errorRegistro_('COPIA_NO_IDENTIFICADA');
   var idArchivo = String(archivos[0].driveFile.id);
   if ([config.bd, config.plantilla, String(asignaciones[0]['ID plantilla'])].indexOf(idArchivo) !== -1) errorRegistro_('ARCHIVO_NO_INDIVIDUAL');
-  return { bd: bd, idClase: String(idClase), idTarea: String(idTarea), idEntrega: String(idEntrega), idArchivo: idArchivo,
+  return { instancia: config.instancia, bd: bd, idClase: String(idClase), idTarea: String(idTarea), idEntrega: String(idEntrega), idArchivo: idArchivo,
     idPersona: String(personas[0]['ID investigador Empiria']), idUsuario: String(entrega.userId), estadoEntrega: entrega.state, ciclo: asignaciones[0]['Ciclo de asignación'], seleccion: principales };
 }
 
@@ -151,8 +160,8 @@ function coincideOrigenRegistro_(o, contexto) {
     String(o['ID entrega Classroom']) === contexto.idEntrega && String(o['ID archivo copia']) === contexto.idArchivo;
 }
 
-function diagnosticarEntregaRegistro_(idClase, idTarea, idEntrega) {
-  var contexto = contextoEntregaRegistro_(idClase, idTarea, idEntrega, true);
+function diagnosticarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
+  var contexto = contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, true);
   var libro = SpreadsheetApp.openById(contexto.idArchivo);
   var origenes = tablaRegistro_(contexto.bd, 'SYS - Orígenes').filas.filter(function(o) { return coincideOrigenRegistro_(o, contexto); });
   var conocidos = conocidosRegistro_(contexto.bd, origenes);
@@ -168,12 +177,12 @@ function diagnosticarEntregaRegistro_(idClase, idTarea, idEntrega) {
     propietario: DriveApp.getFileById(contexto.idArchivo).getOwner().getEmail(), escrituras: false };
 }
 
-function aplicarProteccionesEntregaRegistro_(idClase, idTarea, idEntrega) {
-  var contexto = contextoEntregaRegistro_(idClase, idTarea, idEntrega, true);
+function aplicarProteccionesEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
+  var contexto = contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, true);
   var libro = SpreadsheetApp.openById(contexto.idArchivo);
   // Valida encabezados y fórmulas antes de tocar protecciones de una copia.
   leerCapturaRegistro_(libro, contexto.seleccion);
-  return protegerLibroRegistro_(libro);
+  return protegerLibroRegistro_(contexto.instancia, libro);
 }
 
 // null significa que Google no permitió consultar este permiso.

@@ -1,5 +1,7 @@
 # Integración de Apps Script con Spring Boot
 
+> **Histórico, sin uso.** Desde la rama `feat/instancias` la aplicación no llama a Spring: parámetros y catálogos se leen y guardan en la instancia (`CFG - Parámetros`, `CFG - Catálogos`). `IntegracionSpring.gs` se eliminó y `servicios-rest/` queda sin uso. Ver `docs/spec.md`.
+
 Actividad del curso: tres invocaciones desde el proyecto Apps Script hacia servicios REST de Spring Boot que devuelven objetos predeterminados, sin base de datos.
 
 Resumen para el equipo, con cumplimiento de la consigna y guion para la clase: [PDF](INTEGRACION_SPRING_RESUMEN.pdf) ([fuente LaTeX](INTEGRACION_SPRING_RESUMEN.tex)).

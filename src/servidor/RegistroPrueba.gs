@@ -1,18 +1,33 @@
 // Preparación real de una prueba individual. Ejecutar únicamente desde el editor.
 // No invita usuarios y no publica la tarea: crea/reutiliza un borrador verificable.
+// Entrada del editor: la instancia sale de EMPIRIA_INSTANCIA_EDITOR.
 function prepararPruebaRegistro_() {
-  configuracionRegistro_();
+  var instancia = instanciaEditorRegistro_();
+  configuracionRegistro_(instancia);
   var bloqueo = LockService.getScriptLock();
   bloqueo.waitLock(30000);
   try {
-    return prepararPruebaSinBloqueoRegistro_();
+    return prepararPruebaSinBloqueoRegistro_(instancia);
   } finally {
     bloqueo.releaseLock();
   }
 }
 
-function prepararPruebaSinBloqueoRegistro_() {
-  var config = configuracionRegistro_();
+// Entradas del editor para recolección y bajas: la instancia sale de EMPIRIA_INSTANCIA_EDITOR.
+function recolectarEntregaEditorRegistro_(idClase, idTarea, idEntrega) {
+  return recolectarEntregaRegistro_(instanciaEditorRegistro_(), idClase, idTarea, idEntrega);
+}
+
+function solicitarBajaEditorRegistro_(idOrigen, motivo) {
+  return solicitarBajaRegistro_(instanciaEditorRegistro_(), idOrigen, motivo);
+}
+
+function resolverBajaEditorRegistro_(idSolicitud, aprobar, motivo) {
+  return resolverBajaRegistro_(instanciaEditorRegistro_(), idSolicitud, aprobar, motivo);
+}
+
+function prepararPruebaSinBloqueoRegistro_(instancia) {
+  var config = configuracionRegistro_(instancia || instanciaEditorRegistro_());
   var props = PropertiesService.getScriptProperties();
   var prueba = JSON.parse(props.getProperty('EMPIRIA_PRUEBA_CONFIG') || '{}');
   if (!prueba.idClase || !prueba.correoInvestigador || !prueba.ciclo) errorRegistro_('PRUEBA_SIN_CONFIGURAR');
@@ -36,7 +51,7 @@ function prepararPruebaSinBloqueoRegistro_() {
     props.setProperty('EMPIRIA_PRUEBA_OPERACION', JSON.stringify(operacion));
   }
   if (!operacion.plantilla) {
-    operacion.plantilla = prepararPlantillaRegistro_(seleccion.principales, 'Empiria — plantilla de prueba ' + operacion.id).idPlantillaTarea;
+    operacion.plantilla = prepararPlantillaRegistro_(config.instancia, seleccion.principales, 'Empiria — plantilla de prueba ' + operacion.id).idPlantillaTarea;
     props.setProperty('EMPIRIA_PRUEBA_OPERACION', JSON.stringify(operacion));
   }
   var titulo = 'Empiria — prueba de registro [' + operacion.id + ']';

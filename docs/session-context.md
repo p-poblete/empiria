@@ -1,3 +1,15 @@
+# Estado vigente — instancias Drive (2026-12-03)
+
+Rama `feat/instancias`, sin fusionar ni push. Spec completa en `docs/spec.md`, ejecutada con `/minerva`. Cortes 1, 2, 3, 4, 4b y 5 aprobados, una iteración cada uno.
+
+- Minos 1/2: sin bloqueantes. Cerbero: sin críticos ni altos; el medio (inyección de fórmulas en `Consolidados.gs`) corregido. Corregido también el borrado de la hoja inicial con datos al reparar.
+- Verificaciones: `npm test` 61/61; `npm run test:browser` 20/20 con `EMPIRIA_CHROMIUM_PATH`.
+- Menores pendientes: con caché caducada, una pestaña ausente da `INSTANCIA: incompleta` en lugar de `ESTRUCTURA:`; `publicar/cancelarActividadDemo` no exigen `PERMISO`; la caché de editable dura 5 min; `Scripts.html:304-327` usa `innerHTML` con datos de plantillas hoy estáticos; una siembra parcial no se reintenta; `Consolidados` no usa LockService.
+- Pendiente de Piero: añadir `idInstancia` en `datos/registro-prueba.local.json`; hacer el recorrido real en Apps Script (lista en el README); comprobar que el despliegue use executeAs USER_ACCESSING (`appsscript.json` no está versionado).
+- Decisiones: registro de la instancia sin protecciones (se aplican por tarea); encabezados validados por prefijo de columnas.
+- `docs/CODIGO_INTEGRACION_SPRING.*` son del usuario y sin seguimiento: no tocar.
+- Siguiente paso: recorrido real en Apps Script y, después, decidir la fusión.
+
 # Estado vigente — entrega del 2026-11-06
 
 Usuario autorizó publicar todos los cambios y la explicación en la rama principal de GitHub. Sustituye la restricción anterior de no fusionar. Preparada explicación en docs/EXPLICACION_ENTREGA_ALPINE.md y PDF de 7 páginas, centrada en arquitectura, flujo servidor/Alpine de ambos CUs y defensa individual. README enlaza guía e instalación modular. Servidor dividido en Código.gs, TareasServidor.gs, ReportesServidor.gs, Consolidados.gs y BaseDatos.gs; 20 HTML separados, nombres únicos. Generador scripts/preparar-entrega-alpine.cjs prepara paquete sin configuración privada.

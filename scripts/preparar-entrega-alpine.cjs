@@ -12,12 +12,14 @@ assert.equal(html.includes('<?'), false, 'Quedó una inclusión sin resolver');
 for (const modulo of ['navegacion', 'tareas', 'reportes', 'sistema']) {
   assert.ok(html.includes("Alpine.store('" + modulo + "'"), 'Falta store ' + modulo);
 }
-for (const nombre of ['Código.gs', 'TareasServidor.gs', 'ReportesServidor.gs', 'Consolidados.gs', 'BaseDatos.gs', 'IntegracionSpring.gs']) {
+// Todos los .gs: Instancia*.gs usa RegistroEsquema.gs y configuracionRegistro_ vive en RegistroGoogle.gs.
+const servidor = fs.readdirSync(path.join(raiz, 'src/servidor')).filter(n => n.endsWith('.gs')).sort();
+for (const nombre of servidor) {
   const codigo = fs.readFileSync(path.join(raiz, 'src/servidor', nombre), 'utf8');
   new vm.Script(codigo, { filename: nombre });
   fs.writeFileSync(path.join(destino, nombre), codigo);
 }
-const nombres = new Set(['Código', 'TareasServidor', 'ReportesServidor', 'Consolidados', 'BaseDatos', 'IntegracionSpring']);
+const nombres = new Set(servidor.map(n => path.parse(n).name));
 for (const carpeta of ['vistas', 'scripts', 'estilos']) {
   for (const nombre of fs.readdirSync(path.join(raiz, 'src', carpeta)).filter(n => n.endsWith('.html') && n !== 'Demostracion.html')) {
     assert.equal(nombres.has(path.parse(nombre).name), false, 'Nombre duplicado: ' + nombre);

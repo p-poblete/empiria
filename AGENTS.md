@@ -4,8 +4,8 @@
 
 This repository contains the Spanish-language SGIU research and task management demo, implemented as a Google Apps Script web app. Files are organized by responsibility:
 
-- `src/servidor/`: `Código.gs` (web entry point and HTML inclusion), `TareasServidor.gs` (CU-002), `ReportesServidor.gs` (CU-005 queries), `Consolidados.gs` (Sheets exports), `BaseDatos.gs` (demonstration data), and `IntegracionSpring.gs` (REST calls to Spring Boot). Registro*.gs contains the separate real registration backend.
-- `src/vistas/`: `Index.html` and the HTML views and components included through Apps Script template expressions.
+- `src/servidor/`: `Código.gs` (`doGet(e)`, instance resolution and HTML inclusion), `Instancia.gs` (validate, create, repair and open an instance; `abrirInstancia_` with the 5-minute cache), `InstanciaEstructura.gs` (required tabs, `CFG - Parámetros`/`CFG - Catálogos` seeds, `SYS - Instancia`), `SistemaServidor.gs` (parameters and catalogs read from the instance), `TareasServidor.gs` (CU-002), `ReportesServidor.gs` (CU-005 queries), `Consolidados.gs` (Sheets exports in the instance's `Consolidados` folder) and `BaseDatos.gs` (demonstration data). Registro*.gs contains the separate real registration backend; it resolves the instance through `configuracionRegistro_(instancia)` and, from the editor, the `EMPIRIA_INSTANCIA_EDITOR` Script Property.
+- `src/vistas/`: `Index.html` and the HTML views and components included through Apps Script template expressions; `Config.html` is the standalone configuration page served when `?instancia=` is missing, invalid or incomplete.
 - `src/scripts/Scripts.html`: browser JavaScript for demo sessions, cycles, tasks, templates, and reports.
 - `src/estilos/Estilos.html`: shared CSS and external Tailwind, Font Awesome, and Google Fonts dependencies.
 - `docs/`: instructions and visual audit.
@@ -13,9 +13,11 @@ This repository contains the Spanish-language SGIU research and task management 
 - `datos/`: reference spreadsheet.
 - `archivos/`: existing ZIP archive.
 
-- `servicios-rest/`: Spring Boot 4 / Java 21 REST services (system parameters and catalogs, in-memory, no database). See `docs/INTEGRACION_SPRING.md`.
+- `servicios-rest/`: former Spring Boot REST services, kept **unused** (no calls, no tests, not documented as active).
 
-Local verification lives in `tests/`; Spring tests run with `cd servicios-rest && ./mvnw test`. There is no application build step.
+Every run of the web app works on an instance: a Drive folder passed as `?instancia=ID`. Every public endpoint used from Index receives that ID as its first argument (`llamarServidor` prepends `window.EMPIRIA_INSTANCIA.id`) and revalidates it, failing with `INSTANCIA: …` or, for writes without edit access, `PERMISO: solo lectura`. Only Config's `consultarInstancia`, `crearInstancia` and `repararInstancia` are exempt. Create an instance from Config (optional «Incluir datos de ejemplo» seeds `DEMO-` rows); Reportes reads the instance's tables through the real reader (`obtenerDatosReportes(instancia, …)`, `docs/MAPEO_SHEETS_CU005.md`). Deployment is *Execute as: user accessing the app*, so Drive permissions are per user. Editor-run `Registro*_` entry points use the `EMPIRIA_INSTANCIA_EDITOR` Script Property. `servicios-rest/` is unused. See `docs/spec.md`.
+
+Local verification lives in `tests/`. There is no application build step.
 
 ## Build, Test, and Development Commands
 
@@ -27,7 +29,7 @@ Opening `Index.html` directly does not evaluate its server template includes. Va
 
 Follow the existing two-space indentation, semicolon-terminated JavaScript, and `var` declarations. Use descriptive Spanish camelCase names such as `crearTarea` and `cicloEstadoActual`; use uppercase snake case for configuration flags such as `SIMULAR_SIN_INVESTIGADORES`.
 
-Keep DOM IDs consistent between markup and JavaScript. Put shared styles in `Estilos.html`, client behavior in `Scripts.html`, and server functions in the corresponding responsibility module (`Código.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, or `Consolidados.gs`). Preserve Spanish interface text. No formatter or linter is configured.
+Keep DOM IDs consistent between markup and JavaScript. Put shared styles in `Estilos.html`, client behavior in `Scripts.html`, and server functions in the corresponding responsibility module (`Código.gs`, `Instancia.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, or `Consolidados.gs`). Preserve Spanish interface text. No formatter or linter is configured.
 
 ## Testing Guidelines
 

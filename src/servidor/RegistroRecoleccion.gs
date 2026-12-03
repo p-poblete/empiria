@@ -50,8 +50,8 @@ function restaurarIdsPendientesRegistro_(libro, instantanea, origenes) {
   });
 }
 
-function recolectarEntregaRegistro_(idClase, idTarea, idEntrega) {
-  var contexto = contextoEntregaRegistro_(idClase, idTarea, idEntrega);
+function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
+  var contexto = contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega);
   var bloqueo = LockService.getScriptLock();
   bloqueo.waitLock(30000);
   var ejecucion, resumen;

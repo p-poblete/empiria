@@ -19,8 +19,10 @@
     })();
   </script>
   <script>
-    // Invocación REST 1: parámetros consultados a Spring Boot en doGet.
+    // Parámetros de la instancia (CFG - Parámetros) leídos en doGet.
     window.EMPIRIA_CONFIG_INICIAL = <?!= configuracionInicial ?>;
+    // Instancia de trabajo validada en doGet (carpeta de Drive).
+    window.EMPIRIA_INSTANCIA = <?!= instancia ?>;
   </script>
 
 </head>
@@ -114,6 +116,7 @@
         <div class="encabezado-identidad"><div>
           <h1 id="view-title" x-text="$store.navegacion.moduloActual.titulo" class="text-xl font-bold text-slate-900 tracking-wide">Módulo de Tareas</h1>
           <p id="view-subtitle" x-text="$store.navegacion.moduloActual.subtitulo" class="text-xs text-slate-600">Gestión e integración con Google Classroom</p>
+          <p id="nombre-instancia" class="text-xs text-slate-600" x-data x-show="window.EMPIRIA_INSTANCIA" x-text="window.EMPIRIA_INSTANCIA ? 'Instancia: ' + window.EMPIRIA_INSTANCIA.nombre : ''"></p>
         </div></div>
 
         <div class="flex items-center gap-3">
@@ -173,6 +176,11 @@
 <!-- FIN: app-dashboard -->
 
   <?!= include('CondicionesPrueba'); ?>
+  <!-- CA10: aviso de instancia no disponible o de solo lectura (Reactivos.html). -->
+  <dialog id="aviso-instancia" class="demo-dialogo" aria-labelledby="aviso-instancia-titulo">
+    <h2 id="aviso-instancia-titulo">Instancia de Empiria</h2><p id="aviso-instancia-mensaje" role="status"></p>
+    <div class="demo-acciones"><button type="button" class="filtro-pill" onclick="this.closest('dialog').close()">Cerrar</button><a id="aviso-instancia-enlace" class="boton-primario" target="_top" href="#">Ir a Configuración</a></div>
+  </dialog>
   <?!= include('Scripts'); ?>
   <?!= include('FlujosTareas'); ?>
   <?!= include('Reactivos'); ?>
