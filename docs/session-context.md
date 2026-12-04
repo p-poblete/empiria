@@ -9,6 +9,7 @@ Rama `feat/instancias`, sin fusionar ni push. Spec completa en `docs/spec.md`, e
 - Decisiones: registro de la instancia sin protecciones (se aplican por tarea); encabezados validados por prefijo de columnas.
 - `docs/CODIGO_INTEGRACION_SPRING.*` son del usuario y sin seguimiento: no tocar.
 - Siguiente paso: recorrido real en Apps Script y, después, decidir la fusión.
+- 2026-12-04: recorrido en curso. `RegistroEsquema.gs` es obligatorio en el editor (InstanciaEstructura usa `ESQUEMA_REGISTRO`); los demás Registro*.gs, opcionales. Corregido sin commit: caché de `Instancia.gs` tolerante a fallos de CacheService (DEADLINE_EXCEEDED al leer catálogos); verificado en Apps Script y 61/61 tests. Además (sin commit): `RegistroEsquema.gs` → `Esquema.gs` (obligatorio; Registro*.gs ya no son dependencia de la app); ciclo publicable y su fecha de fin leídos de CICLO_VIGENTE + catálogo `ciclosAcademicos` (servidor) e insignias ACTIVO/CERRADO derivadas de `$store.sistema.cicloActivo` (cliente); Tailwind 3.4.17 precompilado en `src/estilos/Tailwind.html` (`npm run build:css`, test de vigencia), incluido al final de Estilos para conservar la cascada. Verificado: 64/64 tests, 20/20 navegador, estilos calculados idénticos al CDN (1064 elementos de Index y 30 de Config). Piero lo copió al editor y lo probó en /dev sin fallos. Publicado en main (fast-forward desde feat/instancias). Siguen pendientes idInstancia en el JSON local y comprobar executeAs USER_ACCESSING.
 
 # Estado vigente — entrega del 2026-11-06
 

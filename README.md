@@ -8,7 +8,7 @@ Aplicación web de demostración en Google Apps Script, con interfaz en español
 | --- | --- |
 | `src/servidor/` | Código del servidor y datos de demostración (`.gs`). |
 | `src/vistas/` | Página principal, vistas y componentes HTML. |
-| `src/estilos/` | Estilos compartidos. |
+| `src/estilos/` | Estilos compartidos y `Tailwind.html`, el CSS de Tailwind precompilado con `npm run build:css`. |
 | `src/scripts/` | JavaScript del navegador. |
 | `docs/` | Instrucciones y auditoría visual. |
 | `recursos/imagenes/` | Imágenes y referencias SVG. |
@@ -56,7 +56,7 @@ Al copiar esta versión al editor de Apps Script, incluye los HTML `Navegacion`,
 
 La explicación del funcionamiento está disponible en [Markdown](docs/EXPLICACION_ENTREGA_ALPINE.md) y [PDF](docs/EXPLICACION_ENTREGA_ALPINE.pdf): arquitectura, navegación, puente con Apps Script, carga, recorrido de ambos CUs y preguntas individuales.
 
-El servidor está separado en `Código.gs`, `Instancia.gs`, `InstanciaEstructura.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `BaseDatos.gs` y los módulos `Registro*.gs`. Para preparar todos los GS y HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
+El servidor está separado en `Código.gs`, `Instancia.gs`, `InstanciaEstructura.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `BaseDatos.gs`, `Esquema.gs` (contrato de tablas, obligatorio) y los módulos `Registro*.gs` (solo desde el editor). Para preparar todos los GS y HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
 
 `servicios-rest/` (Spring Boot) queda en el repositorio **sin uso**: la aplicación ya no lo llama y no forma parte de las pruebas. Parámetros y catálogos viven en la instancia.
 

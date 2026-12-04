@@ -12,7 +12,7 @@ assert.equal(html.includes('<?'), false, 'Quedó una inclusión sin resolver');
 for (const modulo of ['navegacion', 'tareas', 'reportes', 'sistema']) {
   assert.ok(html.includes("Alpine.store('" + modulo + "'"), 'Falta store ' + modulo);
 }
-// Todos los .gs: Instancia*.gs usa RegistroEsquema.gs y configuracionRegistro_ vive en RegistroGoogle.gs.
+// Todos los .gs. Esquema.gs es obligatorio (InstanciaEstructura usa ESQUEMA_REGISTRO); Registro*.gs solo se usan desde el editor.
 const servidor = fs.readdirSync(path.join(raiz, 'src/servidor')).filter(n => n.endsWith('.gs')).sort();
 for (const nombre of servidor) {
   const codigo = fs.readFileSync(path.join(raiz, 'src/servidor', nombre), 'utf8');

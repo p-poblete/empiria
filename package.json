@@ -7,10 +7,12 @@
     "test": "node --test tests/*.test.cjs",
     "test:browser": "node tests/navegador.cjs",
     "preview": "node scripts/preview.cjs",
-    "preparar:registro": "node scripts/preparar-prueba-registro.cjs"
+    "preparar:registro": "node scripts/preparar-prueba-registro.cjs",
+    "build:css": "node scripts/compilar-estilos.cjs"
   },
   "devDependencies": {
     "alpinejs": "3.17.5",
-    "playwright": "1.65.0"
+    "playwright": "1.65.0",
+    "tailwindcss": "^3.4.17"
   }
 }

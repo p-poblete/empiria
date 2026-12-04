@@ -32,8 +32,16 @@ function validarOperacionDemo_(id) {
   if (!/^[a-zA-Z0-9-]{10,100}$/.test(id || '')) throw new Error('Identificador de operación inválido.');
 }
 
+// Ciclo activo de la instancia: CICLO_VIGENTE y su fecha de fin en el catálogo ciclosAcademicos.
+function cicloActivoInstancia_(abierta) {
+  var vigente = leerParametrosInstancia_(abierta).parametros.find(function(p) { return p.codigo === 'CICLO_VIGENTE'; });
+  var ciclo = vigente && leerCatalogosInstancia_(abierta).ciclosAcademicos.find(function(c) { return c.id === vigente.valor; });
+  if (!ciclo || !/^\d{4}-\d{2}-\d{2}$/.test(ciclo.fechaFin || '')) throw new Error('ESTRUCTURA: CICLO_VIGENTE no coincide con un ciclo del catálogo con fechaFin.');
+  return { nombre: 'Ciclo ' + ciclo.id, fechaFin: ciclo.fechaFin };
+}
+
 function publicarActividadDemo(instancia, datos, opciones) {
-  abrirInstancia_(instancia);
+  var activo = cicloActivoInstancia_(abrirInstancia_(instancia));
   datos = datos || {};
   opciones = opciones || {};
   validarOperacionDemo_(datos.idOperacion);
@@ -41,13 +49,13 @@ function publicarActividadDemo(instancia, datos, opciones) {
     var anterior = registro[datos.idOperacion];
     // Reenviar la misma operación nunca crea otra tarea, incluso si fue cancelada.
     if (anterior) return anterior;
-    if (datos.ciclo !== 'Ciclo 2026-II') throw new Error('VALIDACION: solo se puede publicar en el ciclo activo.');
+    if (datos.ciclo !== activo.nombre) throw new Error('VALIDACION: solo se puede publicar en el ciclo activo.');
     if (!String(datos.titulo || '').trim() || !String(datos.descripcion || '').trim()) throw new Error('VALIDACION: título y descripción obligatorios.');
     if (String(datos.titulo).length > 300 || String(datos.descripcion).length > 5000) throw new Error('VALIDACION: título o descripción demasiado largos.');
     datos.titulo = String(datos.titulo).trim();
     datos.descripcion = String(datos.descripcion).trim();
     var entrega = new Date(datos.fecha + 'T' + datos.hora + ':00-05:00');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha || '') || !/^\d{2}:\d{2}$/.test(datos.hora || '') || isNaN(entrega.getTime()) || entrega <= new Date() || entrega > new Date('2026-12-31T23:59:59-05:00')) throw new Error('VALIDACION: fecha fuera del periodo permitido (hora de Lima).');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha || '') || !/^\d{2}:\d{2}$/.test(datos.hora || '') || isNaN(entrega.getTime()) || entrega <= new Date() || entrega > new Date(activo.fechaFin + 'T23:59:59-05:00')) throw new Error('VALIDACION: fecha fuera del periodo permitido (hora de Lima).');
     if (new Date(entrega.getTime() - 5 * 60 * 60 * 1000).toISOString().slice(0, 16) !== datos.fecha + 'T' + datos.hora) throw new Error('VALIDACION: fecha de calendario inválida.');
     var plantilla = obtenerPlantillasTarea(instancia, datos.ciclo).plantillas.find(function(p) { return p.id === datos.plantillaId; });
     if (!plantilla || plantilla.estado !== 'disponible') throw new Error('VALIDACION: plantilla no disponible en el catálogo del servidor.');

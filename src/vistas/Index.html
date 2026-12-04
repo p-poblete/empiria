@@ -134,17 +134,17 @@
           <div id="ciclo-dropdown" class="hidden absolute right-0 mt-2 w-60 glass-card rounded-xl shadow-lg z-50 py-2 divide-y divide-slate-200">
             <div class="px-4 py-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Ciclos Disponibles</div>
             <div class="py-1">
-              <button type="button" data-ciclo="Ciclo 2026-II" aria-pressed="true" onclick="selectCiclo('Ciclo 2026-II', 'ACTIVO')" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
-                <span class="font-semibold text-slate-900">Ciclo 2026-II</span>
-                <span class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">ACTIVO</span>
+              <button type="button" data-ciclo="Ciclo 2026-II" aria-pressed="true" onclick="selectCiclo('Ciclo 2026-II')" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
+                <span :class="$store.sistema.cicloActivo === 'Ciclo 2026-II' ? 'font-semibold text-slate-900' : 'text-slate-600'">Ciclo 2026-II</span>
+                <span class="border text-[10px] font-bold px-2 py-0.5 rounded-full" :class="$store.sistema.cicloActivo === 'Ciclo 2026-II' ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-700' : 'bg-slate-500/20 border-slate-400/30 text-slate-600'" x-text="$store.sistema.cicloActivo === 'Ciclo 2026-II' ? 'ACTIVO' : 'CERRADO'"></span>
               </button>
-              <button type="button" data-ciclo="Ciclo 2026-I" aria-pressed="false" onclick="selectCiclo('Ciclo 2026-I', 'CERRADO')" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
-                <span class="text-slate-600">Ciclo 2026-I</span>
-                <span class="bg-slate-500/20 border border-slate-400/30 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">CERRADO</span>
+              <button type="button" data-ciclo="Ciclo 2026-I" aria-pressed="false" onclick="selectCiclo('Ciclo 2026-I')" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
+                <span :class="$store.sistema.cicloActivo === 'Ciclo 2026-I' ? 'font-semibold text-slate-900' : 'text-slate-600'">Ciclo 2026-I</span>
+                <span class="border text-[10px] font-bold px-2 py-0.5 rounded-full" :class="$store.sistema.cicloActivo === 'Ciclo 2026-I' ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-700' : 'bg-slate-500/20 border-slate-400/30 text-slate-600'" x-text="$store.sistema.cicloActivo === 'Ciclo 2026-I' ? 'ACTIVO' : 'CERRADO'"></span>
               </button>
-              <button type="button" data-ciclo="Ciclo 2025-II" aria-pressed="false" onclick="selectCiclo('Ciclo 2025-II', 'CERRADO')" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
-                <span class="text-slate-600">Ciclo 2025-II</span>
-                <span class="bg-slate-500/20 border border-slate-400/30 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">CERRADO</span>
+              <button type="button" data-ciclo="Ciclo 2025-II" aria-pressed="false" onclick="selectCiclo('Ciclo 2025-II')" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
+                <span :class="$store.sistema.cicloActivo === 'Ciclo 2025-II' ? 'font-semibold text-slate-900' : 'text-slate-600'">Ciclo 2025-II</span>
+                <span class="border text-[10px] font-bold px-2 py-0.5 rounded-full" :class="$store.sistema.cicloActivo === 'Ciclo 2025-II' ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-700' : 'bg-slate-500/20 border-slate-400/30 text-slate-600'" x-text="$store.sistema.cicloActivo === 'Ciclo 2025-II' ? 'ACTIVO' : 'CERRADO'"></span>
               </button>
             </div>
           </div>

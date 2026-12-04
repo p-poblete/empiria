@@ -47,6 +47,11 @@
         return valor ? 'Ciclo ' + valor : '';
       },
 
+      // Ciclo que la interfaz trata como ACTIVO; sin parámetros, el predeterminado.
+      get cicloActivo() {
+        return this.cicloVigente || 'Ciclo 2026-II';
+      },
+
       // Subcarpeta Plantillas de la instancia, resuelta por el servidor en doGet.
       get urlCarpetaPlantillas() {
         var url = window.EMPIRIA_INSTANCIA && window.EMPIRIA_INSTANCIA.urlPlantillas;

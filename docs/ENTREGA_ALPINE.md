@@ -17,7 +17,8 @@ TareasServidor.gs          CU-002: catálogo, publicación demo y cancelación
 ReportesServidor.gs        CU-005: consulta y validación de reportes
 Consolidados.gs    Consulta o creación del consolidado Sheets
 BaseDatos.gs       Datos de demostración
-Registro*.gs       Los siete módulos de registro (privados, desde el editor)
+Esquema.gs         Contrato de tablas (ESQUEMA_REGISTRO). Obligatorio: lo usan las instancias
+Registro*.gs       Los seis módulos de registro (privados, desde el editor; opcionales para la app web)
 ```
 
 Crear como **HTML** (el editor añade `.html`):
@@ -46,10 +47,11 @@ Reactivos.html
 AlpineTareas.html
 AlpineReportes.html
 Estilos.html
+Tailwind.html
 ```
 
 Conservar además **appsscript.json**. Si el proyecto tiene un **EmpiriaRegistro.gs** antiguo
-que reunía los siete módulos, sustituirlo por el que genera `npm run preparar:registro`
+que reunía los módulos de registro, sustituirlo por el que genera `npm run preparar:registro`
 (solo funciones de arranque), porque duplicaría los Registro*.gs.
 Demostracion.html no está incluido por la aplicación actual.
 Todos los nombres base son únicos, incluidos servidor y vistas HTML.

@@ -63,3 +63,11 @@ test('composición Apps Script y sintaxis de todos los bloques del cliente', () 
   }
   assert.ok(cuenta >= 8);
 });
+
+test('el ciclo publicable sigue a CICLO_VIGENTE de la instancia', () => {
+  const { s, id } = servidorConInstancia();
+  s.actualizarParametroSistema(id, 'CICLO_VIGENTE', '2026-I');
+  assert.throws(() => s.publicarActividadDemo(id, actividad(), opciones), /VALIDACION: solo se puede publicar en el ciclo activo/);
+  s.actualizarParametroSistema(id, 'CICLO_VIGENTE', '2026-II');
+  assert.equal(s.publicarActividadDemo(id, actividad(), opciones).estado, 'Completado');
+});

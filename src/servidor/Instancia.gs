@@ -263,14 +263,20 @@ function claveCacheInstancia_(id) {
   return 'EMPIRIA_INSTANCIA_' + id;
 }
 
+// La caché es solo una optimización: si CacheService falla (p. ej. DEADLINE_EXCEEDED),
+// se ignora y se valida contra Drive.
+function cacheInstancia_(accion) {
+  try { return accion(CacheService.getUserCache()); } catch (e) { return null; }
+}
+
 function olvidarInstancia_(id) {
-  CacheService.getUserCache().remove(claveCacheInstancia_(id));
+  cacheInstancia_(function(c) { c.remove(claveCacheInstancia_(id)); });
 }
 
 // Solo se cachea una validación 'ok'. La usan doGet y abrirInstancia_.
 function recordarInstancia_(id, validacion) {
   var datos = { id: id, nombre: validacion.nombre, editable: !!validacion.editable, ids: validacion.ids };
-  if (validacion.estado === 'ok') CacheService.getUserCache().put(claveCacheInstancia_(id), JSON.stringify(datos), SEGUNDOS_CACHE_INSTANCIA_);
+  if (validacion.estado === 'ok') cacheInstancia_(function(c) { c.put(claveCacheInstancia_(id), JSON.stringify(datos), SEGUNDOS_CACHE_INSTANCIA_); });
   return datos;
 }
 
@@ -279,7 +285,7 @@ function recordarInstancia_(id, validacion) {
 function abrirInstancia_(id, escritura) {
   id = String(id == null ? '' : id);
   if (!ID_INSTANCIA_REGEX_.test(id)) throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_.formato);
-  var guardada = CacheService.getUserCache().get(claveCacheInstancia_(id));
+  var guardada = cacheInstancia_(function(c) { return c.get(claveCacheInstancia_(id)); });
   var datos = guardada ? JSON.parse(guardada) : null;
   if (!datos) {
     var validacion = validarInstancia_(id);

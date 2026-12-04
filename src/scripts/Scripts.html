@@ -18,7 +18,7 @@
 
       // CICLO_VIGENTE de la instancia (leído en doGet) define el ciclo inicial.
       var vigente = cicloInicialSistema();
-      if (vigente !== cicloReporte()) selectCiclo(vigente, 'ACTIVO');
+      if (vigente !== cicloReporte()) selectCiclo(vigente);
       renderizarPlantillas();
       Alpine.store('tareas').cargarPlantillas();
 
@@ -42,7 +42,7 @@
     cancelarFormulario();
     Alpine.store('navegacion').sesionIniciada = false;
     cicloEstadoActual = 'ACTIVO';
-    selectCiclo(cicloInicialSistema(), 'ACTIVO');
+    selectCiclo(cicloInicialSistema());
     switchTab('inicio');
   }
 
@@ -59,8 +59,8 @@
 
   // Solo se acepta un ciclo vigente que exista en el selector; si no, el predeterminado.
   function cicloInicialSistema() {
-    var vigente = Alpine.store('sistema').cicloVigente;
-    return vigente && document.querySelector('#ciclo-dropdown [data-ciclo="' + CSS.escape(vigente) + '"]') ? vigente : 'Ciclo 2026-II';
+    var vigente = Alpine.store('sistema').cicloActivo;
+    return document.querySelector('#ciclo-dropdown [data-ciclo="' + CSS.escape(vigente) + '"]') ? vigente : 'Ciclo 2026-II';
   }
   var filtroPlantillasActual = 'todas';
   // Espera simulada de la publicación en curso (pasos 35 a 38 y reintentos de FA-016).
@@ -242,7 +242,9 @@
     document.getElementById('ciclo-dropdown').classList.toggle('hidden');
   }
 
-  function selectCiclo(nombreCiclo, estado) {
+  // El estado no depende del botón pulsado: solo el ciclo vigente de la instancia está ACTIVO.
+  function selectCiclo(nombreCiclo) {
+    var estado = nombreCiclo === cicloInicialSistema() ? 'ACTIVO' : 'CERRADO';
     if (Alpine.store('tareas').publicando) { alert('Espere a que termine la publicación o cancele antes de cambiar de ciclo.'); return; }
     document.getElementById('selected-ciclo-label').innerText = nombreCiclo;
     document.querySelectorAll('#ciclo-dropdown [data-ciclo]').forEach(function(boton) {
@@ -1562,9 +1564,7 @@
 
   function sincronizarCicloInvestigador() {
     var ciclo = valorReporte('inv-ciclo');
-    // El estado proviene del selector global; un ciclo sin registro se trata como cerrado.
-    var opcion = document.querySelector('#ciclo-dropdown [data-ciclo="' + ciclo + '"]');
-    selectCiclo(ciclo, opcion && /ACTIVO/.test(opcion.textContent) ? 'ACTIVO' : 'CERRADO');
+    selectCiclo(ciclo);
   }
 
   function filtrarInvestigadoresReporte() {

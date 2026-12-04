@@ -10,7 +10,7 @@ Clase, proyecto y cuenta de prueba están en `datos/registro-prueba.local.json`,
 
 Ejecutar `npm run preparar:registro`. Lee `datos/registro-prueba.local.json` (ver `datos/registro-prueba.example.json`), que debe indicar en `idInstancia` el ID de la carpeta de una instancia de Empiria creada desde Configuración. Genera en una carpeta temporal:
 
-- `EmpiriaRegistro.gs`: solo las funciones privadas de arranque configuradas para la prueba local. Los siete módulos `Registro*.gs`, `Instancia.gs` e `InstanciaEstructura.gs` ya forman parte del proyecto de la aplicación (`preparar-entrega-alpine.cjs` los incluye).
+- `EmpiriaRegistro.gs`: solo las funciones privadas de arranque configuradas para la prueba local. `Esquema.gs`, los seis módulos `Registro*.gs`, `Instancia.gs` e `InstanciaEstructura.gs` ya forman parte del proyecto de la aplicación (`preparar-entrega-alpine.cjs` los incluye).
 - `manifest-requerido.json`: servicio avanzado Classroom y permisos necesarios. Es una referencia para combinar con el manifiesto existente, no para reemplazarlo entero.
 
 En el proyecto de Apps Script proporcionado, añadir un archivo de secuencia de comandos nuevo llamado `EmpiriaRegistro` y pegar el archivo generado. Si existe un `EmpiriaRegistro` anterior que reunía los módulos, sustituirlo: duplicaría las funciones de `Registro*.gs`. Conservar los demás archivos. Activar el servicio avanzado **Google Classroom API**, identificador **Classroom**, versión **v1**. Comprobar los permisos del manifiesto existente contra el fragmento generado. No hace falta desplegar la web para ejecutar estas funciones desde el editor.
@@ -53,7 +53,7 @@ El operador puede ejecutar desde el editor `solicitarBajaEditorRegistro_(idOrige
 
 ## Alcance de esta implementación
 
-- Módulos: RegistroEsquema, Registro, RegistroGoogle, RegistroReferencias, RegistroRecoleccion, RegistroBajas y RegistroPrueba.
+- Módulos: Esquema, Registro, RegistroGoogle, RegistroReferencias, RegistroRecoleccion, RegistroBajas y RegistroPrueba.
 - Los endpoints públicos de demostración y la interfaz Alpine mantienen su modo demo. El código real se ejecuta explícitamente desde el editor; no se conecta todavía a los botones de CU-002 ni a CU-005.
 - La recogida inicial es por entrega individual y solo enviada. Quedan fuera de esta prueba la programación automática y la recolección masiva.
 - La BD se amplió con `ID actividad` en las tres ACT y `SYS - Bajas`; estas estructuras están vacías y preparadas para el código. Los registros históricos no se corrigieron.
