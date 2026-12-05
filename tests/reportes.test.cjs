@@ -105,3 +105,59 @@ test('CA20: crearInstancia(nombre, true) siembra; con false deja la BD vacía', 
   assert.equal(s.obtenerDatosReportes(con.id).investigadores.length, s.BASE_DATOS_EMPIRIA.investigadores.length);
   assert.equal(s.obtenerDatosReportes(sin.id).investigadores.length, 0);
 });
+
+test('CA14: DB - Revistas (editor) se lee como publicación tipo Editor con la normalización de Journal', () => {
+  const { s, id, drive } = lector();
+  agregarFilas(drive, 'DB - Reg. Investigador', [ficha('F-1')]);
+  agregarFilas(drive, 'DB - Revistas (editor)', [{ ID: 'R-1', 'NOMBRE DE LA REVISTA': 'Revista X', 'INDEXACIÓN': 'Scopus', CUARTIL: 'Q1', 'H-INDEX': '7,5', 'JIF - Journal Impact Factor': 2.1, 'PAÍS': 'Perú', CIUDAD: 'Lima', ESTADO: 'Activa', 'LINK EVIDENCIA IMAGEN': 'http://img' }]);
+  agregarFilas(drive, 'SYS - Orígenes', [origen('O-1', 'DB - Reg. Investigador', 'F-1'), { ...origen('O-2', 'DB - Revistas (editor)', 'R-1'), 'Ciclo de contribución': '2026-II', 'Fecha académica': '2026-09-01' }]);
+  const p = plano(s.obtenerDatosReportes(id)).investigadores[0].publicaciones[0];
+  assert.deepEqual([p.tipo, p.titulo, p.indexacion, p.cuartil, p.hIndex, p.jif, p.jci, p.lugar, p.estado, p.urlEvidencia, p.ciclo, p.fecha],
+    ['Editor', 'Revista X', 'Scopus', 'Q1', 7.5, 2.1, null, 'Lima, Perú', 'Activa', 'http://img', 'Ciclo 2026-II', '2026-09-01']);
+});
+
+test('CA15: grupos y semilleros por origen, sin repetir y sin bajas aprobadas', () => {
+  const { s, id, drive } = lector();
+  agregarFilas(drive, 'DB - Reg. Investigador', [ficha('F-1')]);
+  agregarFilas(drive, 'DB - Grupo Investigación', [{ ID: 'G-1', 'Nombre del grupo de investigación': 'Grupo A' }, { ID: 'G-2', 'Nombre del grupo de investigación': 'Grupo A' }, { ID: 'G-3', 'Nombre del grupo de investigación': 'Grupo baja' }, { ID: 'G-4', 'Nombre del grupo de investigación': 'Ajeno' }]);
+  agregarFilas(drive, 'DB - Semilleros', [{ ID: 'S-1', 'Nombre del semillero': 'Semillero B' }]);
+  agregarFilas(drive, 'SYS - Orígenes', [origen('O-1', 'DB - Reg. Investigador', 'F-1'), origen('O-2', 'DB - Grupo Investigación', 'G-1'), origen('O-3', 'DB - Grupo Investigación', 'G-2'),
+    origen('O-4', 'DB - Grupo Investigación', 'G-3'), origen('O-5', 'DB - Grupo Investigación', 'G-4', 'P-2'), origen('O-6', 'DB - Semilleros', 'S-1')]);
+  agregarFilas(drive, 'SYS - Bajas', [{ 'ID solicitud': 'B-1', 'ID origen': 'O-4', Estado: 'Aprobada' }]);
+  const inv = plano(s.obtenerDatosReportes(id)).investigadores[0];
+  assert.deepEqual(inv.grupos, ['Grupo A']);
+  assert.deepEqual(inv.semilleros, ['Semillero B']);
+});
+
+test('CA16: entregas desde asignaciones no canceladas; Completada si Classroom la entregó', () => {
+  const { s, id, drive } = lector();
+  agregarFilas(drive, 'DB - Reg. Investigador', [ficha('F-1')]);
+  agregarFilas(drive, 'SYS - Orígenes', [origen('O-1', 'DB - Reg. Investigador', 'F-1')]);
+  const asig = (a, t, u, estado, persona = 'P-1') => ({ 'ID asignación': a, 'ID tarea Classroom': t, 'ID usuario Classroom': u, 'ID investigador Empiria': persona, 'Ciclo de asignación': '2026-II', 'Fecha límite': '2026-12-01', 'Estado asignación': estado });
+  agregarFilas(drive, 'SYS - Asignaciones', [asig('A-1', 'T1', 'U1', 'Asignada'), asig('A-2', 'T2', 'U1', 'Asignada'), asig('A-3', 'T3', 'U1', 'Cancelada'), asig('A-4', 'T4', 'U1', 'Cerrada'), asig('A-5', 'T1', 'U9', 'Asignada', 'P-2')]);
+  agregarFilas(drive, 'SYS - Entregas', [{ 'ID tarea Classroom': 'T1', 'ID usuario Classroom': 'U1', 'Estado Classroom': 'TURNED_IN' }, { 'ID tarea Classroom': 'T2', 'ID usuario Classroom': 'U1', 'Estado Classroom': 'CREATED' }, { 'ID tarea Classroom': 'T4', 'ID usuario Classroom': 'U1', 'Estado Classroom': 'RETURNED' }]);
+  assert.deepEqual(plano(s.obtenerDatosReportes(id)).investigadores[0].entregas, [
+    { id: 'A-1', ciclo: 'Ciclo 2026-II', fechaLimite: '2026-12-01', estado: 'Completada' },
+    { id: 'A-2', ciclo: 'Ciclo 2026-II', fechaLimite: '2026-12-01', estado: 'Pendiente' },
+    { id: 'A-4', ciclo: 'Ciclo 2026-II', fechaLimite: '2026-12-01', estado: 'Completada' }]);
+});
+
+test('CA19: pestañas de revistas, grupos, semilleros, asignaciones o entregas ausentes o alteradas dan ESTRUCTURA', () => {
+  ['DB - Revistas (editor)', 'DB - Grupo Investigación', 'DB - Semilleros', 'SYS - Asignaciones', 'SYS - Entregas'].forEach(nombre => {
+    ['borrar', 'encabezado'].forEach(modo => {
+      const t = lector();
+      t.s.obtenerDatosReportes(t.id);
+      const bd = t.drive.libroPorNombre(t.id, 'Empiria_Base_de_Datos').api;
+      if (modo === 'borrar') bd.deleteSheet(bd.getSheetByName(nombre));
+      else bd.getSheetByName(nombre).getRange(1, 2, 1, 1).setValues([['Otro encabezado']]);
+      assert.throws(() => t.s.obtenerDatosReportes(t.id), /^Error: ESTRUCTURA: /, nombre + ' ' + modo);
+    });
+  });
+});
+
+test('CA18: el cliente ya no contiene catálogos fijos de registros', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const cliente = fs.readFileSync(path.join(__dirname, '..', 'src', 'scripts', 'Scripts.html'), 'utf8');
+  assert.equal(cliente.includes('catalogosRegistrosInv'), false);
+  assert.equal(cliente.includes('pub-cuartil'), false);
+});

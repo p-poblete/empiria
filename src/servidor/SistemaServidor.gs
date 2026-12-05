@@ -43,7 +43,9 @@ function leerCatalogosInstancia_(instancia) {
       if (!extra || typeof extra !== 'object' || Array.isArray(extra)) throw new Error('ESTRUCTURA: Extra (JSON) inválido en CFG - Catálogos, fila ' + (i + 2) + '.');
     }
     if (!datos[t[0]]) datos[t[0]] = [];
-    datos[t[0]].push(Object.assign({}, extra, { id: t[1], descripcion: t[2] }));
+    var item = Object.assign({}, extra, { id: t[1], descripcion: t[2] });
+    Object.defineProperty(item, 'fila', { value: i + 2 }); // no enumerable: no viaja al cliente
+    datos[t[0]].push(item);
   });
   if (CATALOGOS_REQUERIDOS_.some(function(nombre) {
     return datos[nombre].some(function(item) { return !item.id || !item.descripcion; });

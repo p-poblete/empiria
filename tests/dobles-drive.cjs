@@ -19,7 +19,8 @@ function crearDrive(opciones = {}) {
       getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
       createFolder(nombre) { estado.carpetasCreadas++; return crearCarpeta(nombre, datos.id); },
       getFoldersByName: nombre => iterador([...carpetas.values()].filter(f => f.padre === datos.id && f.nombre === nombre && !f.papelera).map(f => f.api)),
-      getFilesByName: nombre => iterador([...archivos.values()].filter(a => a.padre === datos.id && a.nombre === nombre && !a.papelera).map(a => a.api))
+      getFilesByName: nombre => iterador([...archivos.values()].filter(a => a.padre === datos.id && a.nombre === nombre && !a.papelera).map(a => a.api)),
+      getFilesByType: mime => iterador([...archivos.values()].filter(a => a.padre === datos.id && a.mime === mime && !a.papelera).map(a => a.api))
     };
     datos.api = c;
     return c;
@@ -30,9 +31,9 @@ function crearDrive(opciones = {}) {
     return envolverCarpeta(datos);
   }
   function crearArchivo(nombre, mime, padre, libro) {
-    const datos = { id: libro ? libro.id : nuevoId('A'), nombre, mime, padre, libro };
+    const datos = { id: libro ? libro.id : nuevoId('A'), nombre, mime, padre, libro, creado: new Date(), descripcion: '' };
     datos.api = {
-      getId: () => datos.id, getName: () => datos.nombre, isTrashed: () => !!datos.papelera, getMimeType: () => datos.mime, getUrl: () => urlArchivo(datos.id),
+      getId: () => datos.id, getName: () => datos.nombre, isTrashed: () => !!datos.papelera, getMimeType: () => datos.mime, getDateCreated: () => datos.creado, getDescription: () => datos.descripcion, setDescription(d) { datos.descripcion = d; }, getUrl: () => urlArchivo(datos.id),
       getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
       moveTo(carpeta) { datos.padre = carpeta.getId(); return datos.api; },
       setTrashed(v) { datos.papelera = v; }
@@ -67,8 +68,8 @@ function crearDrive(opciones = {}) {
     h.libro = libro;
     return h;
   }
-  function crearLibro(nombre) {
-    const id = nuevoId('S');
+  function crearLibro(nombre, idFijo) {
+    const id = idFijo || nuevoId('S');
     const libro = { id, hojas: [], escrituras: 0 };
     libro.api = {
       getId: () => id,
@@ -102,6 +103,13 @@ function crearDrive(opciones = {}) {
     librosDe: id => [...archivos.values()].filter(a => a.padre === id && a.libro).map(a => a.libro),
     libroPorNombre: (id, nombre) => [...archivos.values()].find(a => a.padre === id && a.nombre === nombre && a.libro).libro,
     agregarArchivoHojas: (idCarpeta, nombre) => { const l = crearLibro(nombre); archivos.get(l.id).padre = idCarpeta; return l; },
+    // Plantilla real en una carpeta: ID, pestañas y fecha de creación fijos.
+    agregarPlantilla: (idCarpeta, { id, nombre, hojas, creado }) => {
+      const l = crearLibro(nombre, id);
+      l.hojas = []; hojas.forEach(h => l.api.insertSheet(h));
+      Object.assign(archivos.get(l.id), { padre: idCarpeta, creado: new Date(creado) });
+      return l;
+    },
     carpetaNueva: (nombre, id) => crearCarpeta(nombre, raiz.getId(), id).getId()
   };
 }

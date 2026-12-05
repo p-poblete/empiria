@@ -29,6 +29,9 @@
             <button onclick="filtrarPlantillas('en_uso')" data-filtro="en_uso" class="filtro-pill glass-input px-4 py-1.5 rounded-full text-xs font-medium text-slate-700 border border-slate-200">En uso</button>
           </div>
 
+          <p id="plantillas-omitidas" x-show="$store.tareas.omitidas" role="status" class="reporte-nota"><span x-text="$store.tareas.omitidas"></span> archivo(s) de la carpeta Plantillas no se pudieron abrir y no se muestran.</p>
+          <div x-show="$store.tareas.errorPlantillas" role="alert" class="reporte-alerta"><span x-text="$store.tareas.errorPlantillas"></span> <button type="button" class="filtro-pill" @click="$store.tareas.cargarPlantillas(true)" :disabled="$store.tareas.cargandoPlantillas">Reintentar plantillas</button></div>
+
           <div id="lista-plantillas" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
 
           <div id="plantillas-vacio" class="hidden glass-card rounded-2xl p-12 text-center">

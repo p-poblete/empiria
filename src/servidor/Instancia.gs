@@ -341,7 +341,7 @@ function filasEjemploInstancia_() {
       (inv[coleccion] || []).forEach(function(item) {
         var nombre = Object.keys(TABLAS_REPORTE_).filter(function(n) {
           var d = TABLAS_REPORTE_[n];
-          return d.coleccion === coleccion && (!d.fijos.tipo || d.fijos.tipo === item.tipo || (d.fijos.tipo === 'Otro' && ['Journal', 'Conferencia'].indexOf(item.tipo) < 0));
+          return d.coleccion === coleccion && (!d.fijos.tipo || d.fijos.tipo === item.tipo || (d.fijos.tipo === 'Otro' && ['Journal', 'Conferencia', 'Editor'].indexOf(item.tipo) < 0));
         })[0];
         if (!nombre) return;
         var def = TABLAS_REPORTE_[nombre], id = 'DEMO-' + item.id;

@@ -121,7 +121,7 @@ test('CA6: crear genera la estructura completa y validar da ok con enlace', () =
   assert.equal(valores.ID_CARPETA, id);
   assert.equal(valores.ID_REGISTRO, reg.id);
   assert.deepEqual(bd.hojas.find(h => h.nombre === 'CFG - Parámetros').api.getRange(2, 1, 1, 7).getValues()[0].slice(0, 2), ['CICLO_VIGENTE', '2026-II']);
-  assert.equal(bd.hojas.find(h => h.nombre === 'CFG - Catálogos').api.getLastRow(), 1 + 5 + 10 + 11 + 21 + 3 + 3 + 3 + 8 + 4);
+  assert.equal(bd.hojas.find(h => h.nombre === 'CFG - Catálogos').api.getLastRow(), 1 + 5 + 10 + 11 + 21 + 3 + 3 + 3 + 8 + 4 + 3);
   assert.equal(reg.hojas.find(h => h.nombre === 'SYS - Contexto').oculta, true);
   assert.deepEqual(reg.hojas.find(h => h.nombre === 'R - Journal').ocultas, [[1, 3]]);
   assert.equal(s.validarInstancia_(id).editable, true);

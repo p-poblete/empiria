@@ -21,6 +21,7 @@
       if (vigente !== cicloReporte()) selectCiclo(vigente);
       renderizarPlantillas();
       Alpine.store('tareas').cargarPlantillas();
+      Alpine.store('tareas').cargarContexto();
 
       // FA-003 de CU-002 (paso 4): sin ciclo activo se informa y se redirige a Ciclos.
       if (typeof estaConPrueba === 'function' && estaConPrueba('sinCicloActivo')) {
@@ -49,18 +50,11 @@
   // FIN: 1. CONTROL DE SESIÓN SIMULADO
 
   // INICIO: 2. ESTADO GLOBAL
-  var MAPEO_CLASES = {
-    'Ciclo 2026-II': 'Investigadores 2026-II',
-    'Ciclo 2026-I': 'Investigadores 2026-I',
-    'Ciclo 2025-II': 'Investigadores 2025-II'
-  };
-
   var cicloEstadoActual = 'ACTIVO';
 
-  // Solo se acepta un ciclo vigente que exista en el selector; si no, el predeterminado.
+  // CICLO_VIGENTE de la instancia; el selector siempre lo incluye (CA11).
   function cicloInicialSistema() {
-    var vigente = Alpine.store('sistema').cicloActivo;
-    return document.querySelector('#ciclo-dropdown [data-ciclo="' + CSS.escape(vigente) + '"]') ? vigente : 'Ciclo 2026-II';
+    return Alpine.store('sistema').cicloActivo;
   }
   var filtroPlantillasActual = 'todas';
   // Espera simulada de la publicación en curso (pasos 35 a 38 y reintentos de FA-016).
@@ -74,7 +68,7 @@
   async function toggleFormTarea(show) {
     var tareas = Alpine.store('tareas');
     if (tareas.publicando || tareas.cancelando) return;
-    if (show && tareas.cicloCargado !== cicloReporte()) {
+    if (show && !tareas.cargadas) {
       await tareas.cargarPlantillas();
       if (tareas.errorPlantillas || tareas.cargandoPlantillas) return;
     }
@@ -224,8 +218,8 @@
     inicio: { subtitulo: 'Vista general y accesos a tu espacio de trabajo.', titulo: 'Panel Principal' },
     ciclo: { subtitulo: 'Organización de los periodos de investigación.', titulo: 'Módulo de Ciclos' },
     clases: { subtitulo: 'Clases de investigación y vinculación con Google Classroom.', titulo: 'Módulo de Clases' },
-    plantillas: { subtitulo: 'Documentos base para tus actividades de seguimiento.', titulo: 'Módulo de Plantillas Base', alEntrar: renderizarPlantillas },
-    tareas: { subtitulo: 'Gestión e integración con Google Classroom.', titulo: 'Módulo de Tareas', alEntrar: function() { actualizarUICiclo(); Alpine.store('tareas').cargarPlantillas(); } },
+    plantillas: { subtitulo: 'Documentos base para tus actividades de seguimiento.', titulo: 'Módulo de Plantillas Base', alEntrar: function() { Alpine.store('tareas').cargarPlantillas(true); } },
+    tareas: { subtitulo: 'Gestión e integración con Google Classroom.', titulo: 'Módulo de Tareas', alEntrar: function() { actualizarUICiclo(); Alpine.store('tareas').recargarTrasOperacion(); } },
     reportes: { subtitulo: 'Indicadores y producción científica de los investigadores.', titulo: 'Módulo de Reportes de Investigación', alEntrar: inicializarModuloReportes },
     configuracion: { subtitulo: 'Parámetros y catálogos de la instancia.', titulo: 'Configuración del sistema', alEntrar: function() { Alpine.store('sistema').cargarCatalogos(); } }
   };
@@ -247,15 +241,12 @@
     var estado = nombreCiclo === cicloInicialSistema() ? 'ACTIVO' : 'CERRADO';
     if (Alpine.store('tareas').publicando) { alert('Espere a que termine la publicación o cancele antes de cambiar de ciclo.'); return; }
     document.getElementById('selected-ciclo-label').innerText = nombreCiclo;
-    document.querySelectorAll('#ciclo-dropdown [data-ciclo]').forEach(function(boton) {
-      boton.setAttribute('aria-pressed', String(boton.dataset.ciclo === nombreCiclo));
-    });
     document.getElementById('input-ciclo-context').value = nombreCiclo;
-    document.getElementById('input-clase-context').value = MAPEO_CLASES[nombreCiclo] || 'Sin clase asignada';
+    Alpine.store('tareas').ciclo = nombreCiclo;
+    actualizarClaseContexto();
 
     cicloEstadoActual = estado;
     Alpine.store('tareas').cicloCerrado = estado === 'CERRADO';
-    Alpine.store('tareas').cargarPlantillas();
 
     document.getElementById('ciclo-dropdown').classList.add('hidden');
     actualizarUICiclo();
@@ -264,6 +255,12 @@
       cancelarFormulario();
     }
     actualizarReportesPorCiclo();
+  }
+
+  // Nombre de la clase del ciclo seleccionado según el contexto de la instancia (CA10).
+  function actualizarClaseContexto() {
+    var clase = Alpine.store('tareas').contexto.clases[Alpine.store('tareas').ciclo];
+    document.getElementById('input-clase-context').value = clase ? clase.nombre : 'Sin clase asignada';
   }
 
   function actualizarUICiclo() {
@@ -309,7 +306,7 @@
         : '<span class="bg-sky-500/20 border border-sky-400/40 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">EN USO</span>';
 
       var cicloInfo = p.cicloAsociado
-        ? '<span class="text-xs text-slate-500">Usada en <span class="text-blue-700 font-semibold">' + p.cicloAsociado + '</span></span>'
+        ? '<span class="text-xs text-slate-500">Usada en <span class="text-blue-700 font-semibold">' + escaparReporte(p.cicloAsociado) + '</span></span>'
         : '<span class="text-xs text-slate-500">Aún no asignada</span>';
 
       return '<div class="plantilla-card glass-card rounded-2xl p-5 border border-slate-200 fade-in">' +
@@ -319,7 +316,7 @@
               '<i class="fa-solid fa-file-excel"></i>' +
             '</div>' +
             '<div class="min-w-0">' +
-              '<h3 class="text-sm font-bold text-slate-900 truncate">' + p.nombre + p.extension + '</h3>' +
+              '<h3 class="text-sm font-bold text-slate-900 truncate">' + escaparReporte(p.nombre + p.extension) + '</h3>' +
               '<p class="text-xs text-slate-500 mt-0.5">Subida: ' + p.fechaSubida + ' · ' + p.numHojas + ' hojas</p>' +
             '</div>' +
           '</div>' +
@@ -327,7 +324,7 @@
         '</div>' +
         '<div class="mb-3">' + cicloInfo + '</div>' +
         '<div class="flex items-center gap-2 pt-2 border-t border-slate-200">' +
-          '<a href="' + p.urlSheets + '" target="_blank" rel="noopener noreferrer" class="flex-1 bg-slate-50 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-2 rounded-lg border border-slate-200 transition-all flex items-center justify-center space-x-1.5">' +
+          '<a href="' + escaparReporte(p.urlSheets) + '" target="_blank" rel="noopener noreferrer" class="flex-1 bg-slate-50 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-2 rounded-lg border border-slate-200 transition-all flex items-center justify-center space-x-1.5">' +
             '<i class="fa-solid fa-arrow-up-right-from-square"></i><span>Abrir en Sheets</span>' +
           '</a>' +
         '</div>' +
@@ -363,8 +360,10 @@
     limpiarErrores();
   }
 
-  function crearPlantilla(e) {
+  var creandoPlantilla = false;
+  async function crearPlantilla(e) {
     e.preventDefault();
+    if (creandoPlantilla) return;
     limpiarErrores();
 
     var nombre = document.getElementById('input-nombre-plantilla').value.trim();
@@ -375,25 +374,22 @@
     var yaExiste = plantillas.some(function(p) { return p.nombre.toLowerCase() === nombre.toLowerCase(); });
     if (yaExiste) { marcarError('input-nombre-plantilla'); alert('Ya existe una plantilla con ese nombre.'); return; }
 
-    window.open('https://sheets.new', '_blank');
-
-    plantillas.push({
-      id: 'P' + (plantillas.length + 1),
-      creadaLocalmente: true,
-      nombre: nombre,
-      extension: '.gsheet',
-      descripcion: descripcion,
-      fechaSubida: new Date().toLocaleDateString('es-PE'),
-      numHojas: 1,
-      hojas: ['Hoja1'],
-      estado: 'disponible',
-      cicloAsociado: null,
-      urlSheets: 'https://docs.google.com/spreadsheets/d/NUEVA' + Date.now() + '/edit'
-    });
-
-    cerrarModalCrearPlantilla();
-    renderizarPlantillas();
-    actualizarSelectPlantillas();
+    creandoPlantilla = true;
+    // Se abre antes del await para que el bloqueador de ventanas emergentes no la impida.
+    var ventana = window.open('', '_blank');
+    try {
+      var creada = await llamarServidor('crearPlantillaInstancia', [nombre, descripcion]);
+      cerrarModalCrearPlantilla();
+      if (ventana && creada && /^https:\/\/docs\.google\.com\//.test(creada.urlSheets)) { ventana.opener = null; ventana.location.href = creada.urlSheets; }
+      else if (ventana) ventana.close();
+      await Alpine.store('tareas').cargarPlantillas(true);
+    } catch (error) {
+      if (ventana) ventana.close();
+      marcarError('input-nombre-plantilla');
+      alert(String(error && error.message || error).replace(/^(?:\w+: )?(VALIDACION|PERMISO):\s*/, ''));
+    } finally {
+      creandoPlantilla = false;
+    }
   }
 
   // FIN: 6. MÓDULO DE PLANTILLAS
@@ -1314,14 +1310,10 @@
   }
 
   function opcionesFiltroCabeceraInv(tipo, columna) {
-    var prefijo = { publicaciones: 'pub', proyectos: 'pro', eventos: 'eve' }[tipoBaseColeccionInv(tipo)];
-    var clave = { publicaciones: { calidad: 'cuartil' }, proyectos: { tipo: 'financiamiento' }, eventos: {} }[tipoBaseColeccionInv(tipo)][columna] || columna;
-    var catalogo = (catalogosRegistrosInv[prefijo + '-' + clave] || []).slice();
-    if (tipoBaseColeccionInv(tipo) === 'publicaciones' && columna === 'calidad') catalogo = catalogo.concat(catalogosRegistrosInv['pub-cuartil']);
     var valores = registrosCatalogoInv(tipoBaseColeccionInv(tipo)).map(function(item) { return textoColeccionInv(datoColeccionInv(item, columna)); });
     // Conserva valores locales y selecciones activas aunque no haya coincidencias.
     valores = valores.concat(estadoColeccionInv(tipo).datos.map(function(item) { return textoColeccionInv(datoColeccionInv(item, columna)); }));
-    return unicosReporte(catalogo.concat(valores, estadoColeccionInv(tipo).filtrosCabecera[columna] || []));
+    return unicosReporte(valores.concat(estadoColeccionInv(tipo).filtrosCabecera[columna] || []));
   }
 
   // FIN: Columnas y datos de las colecciones
@@ -1549,6 +1541,9 @@
       valores = unicosReporte(valores);
       if (clave === 'carrera') valores = opcionesCatalogoReporte('carreras', valores);
       if (clave === 'linea') valores = opcionesCatalogoReporte('lineasInvestigacion', valores);
+      var catalogo = { categoria: 'categoriasDocente', dedicacion: 'dedicaciones', nivel: 'nivelesRenacyt' }[clave];
+      // Catálogo más los valores de los datos que no figuren en él (p. ej., «Distinguido»).
+      if (catalogo) valores = unicosReporte(opcionesCatalogoReporte(catalogo, valores).concat(valores));
       llenarSelectReporte('inv-filtro-' + clave, valores, 'Todos');
     });
     var ciclos = [];
@@ -1558,6 +1553,7 @@
       });
     });
     ciclos.push(cicloReporte());
+    ciclos = ciclos.concat(Alpine.store('sistema').catalogo('ciclosAcademicos').map(function(c) { return c.descripcion; }));
     llenarSelectReporte('inv-ciclo', unicosReporte(ciclos).sort().reverse());
     asignarValorReporte('inv-ciclo', cicloReporte());
   }
@@ -1592,21 +1588,6 @@
     return datos;
   }
 
-  var catalogosRegistrosInv = {
-    'pub-tipo': ['Journal', 'Conferencia', 'Editor', 'Otro'],
-    'pub-estado': ['En preparación', 'En revisión', 'Aceptado', 'Publicado', 'Rechazado'],
-    'pub-indexacion': ['Scopus', 'WoS', 'Otras', 'Sin indexación'],
-    'pub-cuartil': ['Q1', 'Q2', 'Q3', 'Q4'],
-    'pro-financiamiento': ['Interno', 'Externo'],
-    'pro-estado': ['Aprobado', 'En desarrollo', 'Finalizado'],
-    'pro-tipoProyecto': ['Investigación básica', 'Investigación aplicada'],
-    'pro-rol': ['Principal', 'Responsable', 'Integrante'],
-    'eve-estado': ['Realizado', 'Programado', 'Cancelado'],
-    'eve-tipo': ['Conferencia', 'Congreso', 'Taller', 'Revisión', 'Seminario', 'Simposio', 'Jornada', 'Curso', 'Otro'],
-    'eve-modalidad': ['Virtual', 'Presencial', 'Híbrida', 'Otra'],
-    'eve-rol': ['Expositor', 'Ponente', 'Organizador', 'Revisor', 'Asistente']
-  };
-
   function registrosCatalogoInv(tipo) {
     // El catálogo no depende del investigador, ciclo, búsqueda o página visibles.
     return registrosReporte(investigadoresReporte(), tipo, '', '');
@@ -1617,7 +1598,7 @@
       var registros = registrosCatalogoInv(['publicaciones', 'proyectos', 'eventos'][indice]);
       Object.keys(camposRegistrosInv[pref]).forEach(function(clave) {
         var valores = registros.map(function(item) { return item[camposRegistrosInv[pref][clave]]; }).filter(Boolean);
-        llenarSelectReporte(idFiltroRegistroInv(pref, clave, contexto), unicosReporte(valores.concat(catalogosRegistrosInv[pref + '-' + clave] || [])), 'Todos');
+        llenarSelectReporte(idFiltroRegistroInv(pref, clave, contexto), unicosReporte(valores), 'Todos');
       });
     });
   }

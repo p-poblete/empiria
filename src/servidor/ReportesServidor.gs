@@ -16,6 +16,9 @@ var TABLAS_REPORTE_ = {
   'DB - Journal': { coleccion: 'publicaciones', fijos: { tipo: 'Journal' }, ranking: 'CUARTIL',
     campos: { titulo: 'TÍTULO DEL ARTÍCULO', evento: 'NOMBRE DEL JOURNAL/REVISTAS', linea: 'LINEA DE INVESTIGACIÓN', indexacion: 'INDEXACIÓN', cuartil: 'CUARTIL', estado: 'ESTADO', pais: 'PAÍS', ciudad: 'CIUDAD', urlPublicacion: 'LINK JOURNAL/REVISTA', urlEvidencia: ['LINK EVIDENCIA DOCUMENTO', 'LINK EVIDENCIA IMAGEN'] },
     numeros: { hIndex: 'H-INDEX', jif: 'JIF - Journal Impact Factor', jci: 'JCI - Journla Citation Indicator' }, fechas: { fecha: 'FECHA DE PUBLICACIÓN' } },
+  'DB - Revistas (editor)': { coleccion: 'publicaciones', fijos: { tipo: 'Editor' }, ranking: 'CUARTIL',
+    campos: { titulo: 'NOMBRE DE LA REVISTA', indexacion: 'INDEXACIÓN', cuartil: 'CUARTIL', estado: 'ESTADO', pais: 'PAÍS', ciudad: 'CIUDAD', urlPublicacion: 'LINK JOURNAL/REVISTA', urlEvidencia: ['LINK EVIDENCIA DOCUMENTO', 'LINK EVIDENCIA IMAGEN'] },
+    numeros: { hIndex: 'H-INDEX', jif: 'JIF - Journal Impact Factor', jci: 'JCI - Journla Citation Indicator' }, fechas: {} },
   'DB - Conferencia': { coleccion: 'publicaciones', fijos: { tipo: 'Conferencia' }, ranking: 'RANKING',
     campos: { titulo: 'TÍTULO DEL ARTÍCULO', evento: 'NOMBRE DEL EVENTO', linea: 'LINEA DE INVESTIGACIÓN', indexacion: 'INDEXACIÓN', rankingConferencia: 'RANKING', estado: 'ESTADO', pais: 'PAÍS', ciudad: 'CIUDAD', urlPublicacion: 'LINK EVENTO', urlEvidencia: ['LINK EVIDENCIA DOCUMENTO', 'LINK EVIDENCIA IMAGEN'] },
     numeros: { hIndex: 'H-INDEX' }, fechas: { fecha: 'FECHA DE PUBLICACIÓN' } },
@@ -137,6 +140,26 @@ function leerInvestigadoresInstancia_(abierta) {
       var inv = origen && porPersona[textoReporte_(origen['ID investigador Empiria'])];
       if (inv) inv[def.coleccion].push(contribucionReporte_(def, f, id, origen));
     });
+  });
+  // CA15: nombres de grupos y semilleros por origen, sin repetir.
+  [['DB - Grupo Investigación', 'Nombre del grupo de investigación', 'grupos'], ['DB - Semilleros', 'Nombre del semillero', 'semilleros']].forEach(function(t) {
+    leer(t[0]).forEach(function(f) {
+      var origen = duenos[t[0] + '|' + textoReporte_(f['ID'])];
+      var inv = origen && porPersona[textoReporte_(origen['ID investigador Empiria'])];
+      var nombre = textoReporte_(f[t[1]]);
+      if (inv && nombre && inv[t[2]].indexOf(nombre) < 0) inv[t[2]].push(nombre);
+    });
+  });
+  // CA16: una entrega por asignación no cancelada; Completada si Classroom la entregó.
+  var entregadas = {};
+  leer('SYS - Entregas').forEach(function(f) {
+    if (['TURNED_IN', 'RETURNED'].indexOf(textoReporte_(f['Estado Classroom'])) >= 0) entregadas[textoReporte_(f['ID tarea Classroom']) + '|' + textoReporte_(f['ID usuario Classroom'])] = true;
+  });
+  leer('SYS - Asignaciones').forEach(function(f) {
+    var inv = porPersona[textoReporte_(f['ID investigador Empiria'])];
+    if (!inv || textoReporte_(f['Estado asignación']) === 'Cancelada') return;
+    inv.entregas.push({ id: textoReporte_(f['ID asignación']), ciclo: cicloReporte_(f['Ciclo de asignación']), fechaLimite: textoReporte_(f['Fecha límite']),
+      estado: entregadas[textoReporte_(f['ID tarea Classroom']) + '|' + textoReporte_(f['ID usuario Classroom'])] ? 'Completada' : 'Pendiente' });
   });
   return orden.map(function(id) { return porPersona[id]; });
 }

@@ -177,10 +177,46 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await page.getByRole('button', { name: 'Reintentar plantillas' }).click();
       await page.waitForFunction(() => !Alpine.store('tareas').cargandoPlantillas && !Alpine.store('tareas').errorPlantillas);
       assert.equal(await page.evaluate(() => Alpine.store('tareas').disponibles.length), 1);
-      control.obtenerPlantillasTarea = { respuesta: { ciclo: 'Ciclo 2026-II', plantillas: [] } };
+      control.obtenerPlantillasTarea = { respuesta: { plantillas: [], omitidas: 0 } };
       // No hay datos locales nuevos en esta sesión: el vacío del servidor debe verse.
       await page.evaluate(() => { return Alpine.store('tareas').cargarPlantillas(true); });
       assert.equal(await page.evaluate(() => Alpine.store('tareas').disponibles.length), 0);
+    });
+    await escenario('Plantillas: crear escribe en Plantillas/, abre la hoja real y recarga', async ({ page, drive, llamadas }) => {
+      await entrar(page, 'plantillas');
+      await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(2);
+      await page.evaluate(() => { window.__abiertas = []; window.open = () => { const v = { opener: 1, close() { v.cerrada = true; }, location: {} }; window.__ventanas = (window.__ventanas || []).concat(v); return v; }; });
+      await page.evaluate(() => abrirModalCrearPlantilla());
+      await page.locator('#input-nombre-plantilla').fill('<b>Nueva</b> & co');
+      await page.locator('#input-descripcion-plantilla').fill('Una descripción');
+      await page.evaluate(() => crearPlantilla({ preventDefault() {} }));
+      await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(3);
+      assert.equal(await page.locator('#lista-plantillas b').count(), 0);
+      await expect(page.locator('#lista-plantillas')).toContainText('<b>Nueva</b> & co.gsheet');
+      const abiertas = await page.evaluate(() => window.__ventanas.filter(v => !v.cerrada && v.opener === null).map(v => v.location.href));
+      assert.equal(abiertas.length, 1);
+      assert.match(abiertas[0], /^https:\/\/docs\.google\.com\/spreadsheets\/d\/S\d+\/edit$/);
+      assert.equal(llamadas.filter(n => n === 'crearPlantillaInstancia').length, 1);
+    });
+    await escenario('Tareas: publicar, recargar y ver la plantilla en uso', async ({ page, llamadas }) => {
+      await prepararTarea(page);
+      await page.locator('#btn-crear-tarea').click();
+      await page.locator('#modal-exito').waitFor({ state: 'visible' });
+      await page.locator('#modal-exito button').click();
+      await page.waitForFunction(() => !Alpine.store('tareas').cargandoPlantillas && Alpine.store('tareas').plantillas.some(p => p.id === 'P1' && p.estado === 'en_uso'));
+      assert.ok(llamadas.filter(n => n === 'obtenerPlantillasTarea').length >= 2);
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.Alpine && Alpine.store('tareas'));
+      await entrar(page, 'plantillas');
+      const estados = await page.evaluate(() => Alpine.store('tareas').plantillas.map(p => p.id + ':' + p.estado + ':' + p.cicloAsociado).join());
+      assert.equal(estados, 'P1:en_uso:Ciclo 2026-II,P2:en_uso:Ciclo 2026-I');
+      await expect(page.locator('#lista-plantillas')).toContainText('Ciclo 2026-II');
+    });
+    await escenario('Plantillas: aviso de archivos omitidos', async ({ page, control }) => {
+      control.obtenerPlantillasTarea = { respuesta: { plantillas: [], omitidas: 2 } };
+      await entrar(page, 'plantillas');
+      await expect(page.locator('#plantillas-omitidas')).toContainText('2 archivo(s)');
+      await expect(page.locator('#plantillas-vacio')).toBeVisible();
     });
     await escenario('Tareas: cuota con tres reintentos, restauración y recuperación', async ({ page, llamadas }) => {
       await prepararTarea(page);
@@ -350,6 +386,37 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await page.locator('#btn-asignar-tarea').click();
       await expect(page.locator('#form-asignar-tarea')).toBeVisible();
     });
+    await escenario('Tareas: ciclos, clases y duplicados salen del contexto de la instancia (CA10-CA12)', async ({ page, control, llamadas }) => {
+      await entrar(page, 'tareas');
+      assert.deepEqual(await page.locator('#ciclo-dropdown [data-ciclo]').evaluateAll(b => b.map(x => x.dataset.ciclo)), ['Ciclo 2026-II', 'Ciclo 2026-I', 'Ciclo 2025-II']);
+      assert.equal(await page.inputValue('#input-clase-context'), 'Investigadores 2026-II');
+      await page.evaluate(() => selectCiclo('Ciclo 2026-I'));
+      assert.equal(await page.inputValue('#input-clase-context'), 'Investigadores 2026-I');
+      await expect(page.locator('#ciclo-dropdown [data-ciclo="Ciclo 2026-I"]')).toHaveAttribute('aria-pressed', 'true');
+      await page.evaluate(() => selectCiclo('Ciclo 2026-II'));
+      // FA-011 con la tarea de la BD; FA-005 y FA-009 con datos de la instancia.
+      assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-I', 'Informe financiero')), true);
+      assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-II', 'Informe financiero')), false);
+      assert.equal(await page.evaluate(() => fechaFinCicloSimulada('Ciclo 2026-I')), '2026-06-30');
+      await page.evaluate(() => { var c = Alpine.store('tareas').contexto; delete c.clases['Ciclo 2026-II']; });
+      assert.equal(await page.evaluate(() => validarPrecondicionesTarea()), false);
+      await page.evaluate(() => { var c = Alpine.store('tareas').contexto; c.clases['Ciclo 2026-II'] = { id: 'X', nombre: 'X', estudiantes: [] }; });
+      assert.equal(await page.evaluate(() => validarPrecondicionesTarea()), false);
+      // CA12: publicar vuelve a pedir contexto y plantillas.
+      await page.evaluate(() => Alpine.store('tareas').cargarContexto());
+      const antes = llamadas.filter(n => n === 'obtenerContextoTareas').length;
+      await prepararTarea(page, 'Actividad CA12');
+      await page.locator('#btn-crear-tarea').click();
+      await expect(page.locator('#modal-exito')).toBeVisible();
+      await page.waitForFunction(() => Alpine.store('tareas').contexto.tareas.some(t => t.titulo === 'Actividad CA12'));
+      assert.ok(llamadas.filter(n => n === 'obtenerContextoTareas').length > antes);
+      // Sin catálogo legible, el selector ofrece solo el ciclo vigente.
+      control.obtenerContextoTareas = { error: 'ESTRUCTURA: prueba' };
+      await page.evaluate(() => Alpine.store('tareas').cargarContexto());
+      await page.waitForFunction(() => Alpine.store('tareas').errorContexto);
+      assert.deepEqual(await page.locator('#ciclo-dropdown [data-ciclo]').evaluateAll(b => b.map(x => x.dataset.ciclo)), ['Ciclo 2026-II']);
+    });
+
     await escenario('Reportes: títulos del servidor se presentan como texto y enlaces inseguros se omiten', async ({ page, drive }) => {
       // La primera publicación sembrada (DEMO-PUB-1, conferencia) pasa a ser hostil.
       const hoja = drive.libroPorNombre(ID_INSTANCIA_PRUEBA, 'Empiria_Base_de_Datos').api.getSheetByName('DB - Conferencia');

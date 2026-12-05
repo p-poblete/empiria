@@ -16,7 +16,10 @@ function servidorDemo(opciones = {}) {
     },
     Utilities: { getUuid: randomUUID },
     CacheService: { getUserCache: () => ({ get: clave => almacen.get(clave) || null, put: (clave, valor) => almacen.set(clave, valor), remove: clave => almacen.delete(clave) }) },
-    LockService: { getUserLock: () => ({
+    LockService: { getScriptLock: () => ({
+      waitLock() { if (bloqueado) throw new Error('Acceso concurrente sin liberar bloqueo.'); bloqueado = true; },
+      releaseLock() { bloqueado = false; }
+    }), getUserLock: () => ({
       waitLock() { if (bloqueado) throw new Error('Acceso concurrente sin liberar bloqueo.'); bloqueado = true; },
       releaseLock() { bloqueado = false; }
     }) }
@@ -39,6 +42,14 @@ function servidorConInstancia(opciones = {}) {
     ...(opciones.servicios || {})
   } });
   s.repararInstancia(ID_INSTANCIA_PRUEBA);
+  // Plantillas heredadas de las pruebas (§7 de la spec): IDs y nombres fijos en Plantillas/.
+  if (!opciones.sinPlantillas) {
+    const carpeta = [...drive.carpetas.values()].find(c => c.padre === ID_INSTANCIA_PRUEBA && c.nombre === 'Plantillas').id;
+    drive.agregarPlantilla(carpeta, { id: 'P1', nombre: 'Plantilla_Base_Proyectos_v1', hojas: ['Hoja1', 'Hoja2', 'Hoja3', 'Hoja4', 'Hoja5'], creado: '2026-03-15T12:00:00-05:00' });
+    drive.agregarPlantilla(carpeta, { id: 'P2', nombre: 'Plantilla_Informe_Financiero_v2', hojas: ['Hoja1', 'Hoja2', 'Hoja3'], creado: '2026-03-10T12:00:00-05:00' });
+  }
+  // P2 figura en uso desde Ciclo 2026-I (§7 de la spec).
+  if (!opciones.sinPlantillas) agregarFilas(drive, 'SYS - Tareas', [{ 'ID operación': 'semilla-p2-0001', 'ID tarea': 'DEMO-semilla-p2', 'Ciclo': 'Ciclo 2026-I', 'Título': 'Informe financiero', 'ID plantilla': 'P2', 'Hoja inicial': 'Hoja1', 'Hoja final': 'Hoja3', 'Estado': 'Completado', 'Fecha registro': '2026-03-12T12:00:00.000Z', 'Simulación': 'Sí' }]);
   // Con `sembrar` la BD lleva los datos de ejemplo (filas DEMO-), como al crearla con la casilla marcada.
   if (opciones.sembrar) s.sembrarEjemploInstancia_({ getId: () => drive.libroPorNombre(ID_INSTANCIA_PRUEBA, 'Empiria_Base_de_Datos').api.getId() });
   return { s, drive, id: ID_INSTANCIA_PRUEBA };

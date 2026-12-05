@@ -13,9 +13,10 @@ const SESION = { sesion: 'demo-sesion-pruebas', comportamiento: 'correcto' };
 test('CA9: todo endpoint público exige la instancia como primer argumento', () => {
   const { s, id } = servidorConInstancia({ sembrar: true });
   const llamadas = {
-    obtenerPlantillasTarea: x => s.obtenerPlantillasTarea(x, 'Ciclo 2026-II'),
+    crearPlantillaInstancia: x => s.crearPlantillaInstancia(x, 'Nueva', ''),
+    obtenerPlantillasTarea: x => s.obtenerPlantillasTarea(x),
     publicarActividadDemo: x => s.publicarActividadDemo(x, {}, SESION),
-    cancelarActividadDemo: x => s.cancelarActividadDemo(x, 'operacion-prueba-1', SESION.sesion),
+    cancelarActividadDemo: x => s.cancelarActividadDemo(x, 'operacion-prueba-1'),
     obtenerDatosReportes: x => s.obtenerDatosReportes(x, {}),
     obtenerConsolidadoCiclo: x => s.obtenerConsolidadoCiclo(x, 'Ciclo 2026-II'),
     obtenerParametrosSistema: x => s.obtenerParametrosSistema(x),
@@ -25,10 +26,10 @@ test('CA9: todo endpoint público exige la instancia como primer argumento', () 
   for (const [nombre, llamar] of Object.entries(llamadas)) {
     for (const invalida of [undefined, '', 'corto', 'Z'.repeat(25)]) assert.match(String(mensaje(() => llamar(invalida))), /^INSTANCIA: /, nombre + ' con ' + invalida);
   }
-  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.length, 2);
+  assert.equal(s.obtenerPlantillasTarea(id).plantillas.length, 2);
   assert.ok(s.obtenerDatosReportes(id).investigadores.length > 0);
   // La firma antigua (sin instancia) ya no funciona.
-  assert.match(String(mensaje(() => s.obtenerPlantillasTarea('Ciclo 2026-II'))), /^INSTANCIA: /);
+  assert.match(String(mensaje(() => s.obtenerPlantillasTarea())), /^INSTANCIA: /);
 });
 
 test('caché de §6: solo ok, reparar la invalida y un libro inaccesible da INSTANCIA y la borra', () => {
@@ -84,7 +85,7 @@ test('CA11: parámetros desde CFG - Parámetros; guardar, rechazos y escape de f
 test('CA11: catálogos desde CFG - Catálogos con su forma de datos', () => {
   const { s, id, drive } = servidorConInstancia();
   const c = s.obtenerCatalogosSistema(id);
-  assert.deepEqual(Object.keys(c).sort(), ['carreras', 'categoriasDocente', 'ciclosAcademicos', 'dedicaciones', 'facultades', 'lineasInvestigacion', 'nivelesRenacyt', 'planesEstudio', 'tiposActividad']);
+  assert.deepEqual(Object.keys(c).sort(), ['carreras', 'categoriasDocente', 'ciclosAcademicos', 'clasesClassroom', 'dedicaciones', 'facultades', 'lineasInvestigacion', 'nivelesRenacyt', 'planesEstudio', 'tiposActividad']);
   assert.deepEqual(JSON.parse(JSON.stringify(c.facultades[0])), { siglas: 'FING', id: 'FAC-ING', descripcion: 'Facultad de Ingeniería' });
   assert.equal(c.planesEstudio[0].vigente, false);
   assert.equal(c.ciclosAcademicos.length, 3);
@@ -168,4 +169,64 @@ test('CA12/CA10: cliente sin ID_CARPETA_PLANTILLAS y con un único tratamiento d
   assert.match(reactivos, /Tu acceso a esta instancia es de solo lectura/);
   const usos = ['vistas', 'scripts'].flatMap(c => fs.readdirSync(path.join(raiz, 'src', c)).map(n => c + '/' + n)).filter(r => /INSTANCIA\|PERMISO|Tu acceso a esta instancia/.test(leer(r)));
   assert.deepEqual(usos, ['scripts/Reactivos.html']);
+});
+
+// Corte 1 de plantillas-tareas: CA1, CA3 y CA4.
+const plantillasDe = drive => [...drive.carpetas.values()].find(c => c.padre === 'InstanciaDePrueba_0000000001' && c.nombre === 'Plantillas').id;
+const plano = x => JSON.parse(JSON.stringify(x));
+
+test('CA1: lista las hojas de Plantillas/ ordenadas, con pestañas reales, sin subcarpetas ni papelera', () => {
+  const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
+  const carpeta = plantillasDe(drive);
+  drive.agregarPlantilla(carpeta, { id: 'ZETA', nombre: 'zeta', hojas: ['Datos', 'Notas'], creado: '2026-03-15T23:30:00-05:00' });
+  drive.agregarPlantilla(carpeta, { id: 'ALFA', nombre: 'Alfa', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  drive.agregarPlantilla(carpeta, { id: 'BORR', nombre: 'Borrada', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  drive.archivos.get('BORR').papelera = true;
+  drive.agregarPlantilla(drive.carpetaNueva('Sub', 'Sub_00000000000000000001'), { id: 'HIJA', nombre: 'Hija', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  drive.archivos.get('HIJA').padre = [...drive.carpetas.values()].find(c => c.nombre === 'Sub').id;
+  const r = plano(s.obtenerPlantillasTarea(id));
+  assert.equal(r.omitidas, 0);
+  assert.deepEqual(r.plantillas, [
+    { id: 'ALFA', nombre: 'Alfa', extension: '.gsheet', fechaSubida: '10/03/2026', numHojas: 1, hojas: ['Hoja1'], urlSheets: 'https://docs.google.com/spreadsheets/d/ALFA/edit', estado: 'disponible', cicloAsociado: null },
+    { id: 'ZETA', nombre: 'zeta', extension: '.gsheet', fechaSubida: '15/03/2026', numHojas: 2, hojas: ['Datos', 'Notas'], urlSheets: 'https://docs.google.com/spreadsheets/d/ZETA/edit', estado: 'disponible', cicloAsociado: null }
+  ]);
+});
+
+test('CA1: un archivo ilegible se omite y se cuenta; más de 50 da VALIDACION', () => {
+  const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
+  const carpeta = plantillasDe(drive);
+  drive.agregarPlantilla(carpeta, { id: 'OK', nombre: 'Buena', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  drive.agregarPlantilla(carpeta, { id: 'MAL', nombre: 'Mala', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  drive.libros.delete('MAL');
+  const r = plano(s.obtenerPlantillasTarea(id));
+  assert.deepEqual([r.plantillas.map(p => p.id), r.omitidas], [['OK'], 1]);
+  for (let i = 0; i < 50; i++) drive.agregarPlantilla(carpeta, { id: 'X' + i, nombre: 'X' + i, hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  assert.match(mensaje(() => s.obtenerPlantillasTarea(id)), /^VALIDACION: /);
+});
+
+test('CA3: carpeta vacía devuelve lista vacía y el código no trae P1/P2', () => {
+  const { s, id } = servidorConInstancia({ sinPlantillas: true });
+  assert.deepEqual(plano(s.obtenerPlantillasTarea(id)), { plantillas: [], omitidas: 0 });
+  for (const ruta of ['src/servidor/TareasServidor.gs', 'src/scripts/Scripts.html', 'src/scripts/AlpineTareas.html']) assert.doesNotMatch(fs.readFileSync(path.join(raiz, ruta), 'utf8'), /'P[12]'|sheets\.new/);
+});
+
+test('CA4: crea la hoja en Plantillas/ con descripción; rechaza nombre vacío, largo o repetido', () => {
+  const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
+  const creada = plano(s.crearPlantillaInstancia(id, '  Mi plantilla  ', 'Para seguimiento'));
+  assert.equal(creada.nombre, 'Mi plantilla');
+  assert.equal(creada.estado, 'disponible');
+  assert.equal(creada.urlSheets, 'https://docs.google.com/spreadsheets/d/' + creada.id + '/edit');
+  const datos = drive.archivos.get(creada.id);
+  assert.equal(datos.padre, plantillasDe(drive));
+  assert.equal(datos.api.getDescription(), 'Para seguimiento');
+  assert.deepEqual(plano(s.obtenerPlantillasTarea(id)).plantillas.map(p => p.id), [creada.id]);
+  for (const nombre of ['', '   ', 'x'.repeat(101), 'MI PLANTILLA']) assert.match(mensaje(() => s.crearPlantillaInstancia(id, nombre, '')), /^VALIDACION: /);
+  assert.equal(plano(s.obtenerPlantillasTarea(id)).plantillas.length, 1);
+});
+
+test('CA4: sin edición responde PERMISO y no crea nada', () => {
+  const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
+  drive.estado.acceso = 'VIEW';
+  assert.match(mensaje(() => s.crearPlantillaInstancia(id, 'Otra', '')), /^PERMISO: solo lectura/);
+  assert.equal(plano(s.obtenerPlantillasTarea(id)).plantillas.length, 0);
 });

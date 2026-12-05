@@ -2,6 +2,7 @@
 // Única fuente de la lista de pestañas: la usan validarInstancia_ y repararInstancia.
 var COLUMNAS_META_DESTINO_ = ['ID investigador (registrante)', 'Ciclo académico', 'ID tarea / Classroom', 'ID entrega', 'Fecha y hora de guardado', 'Fecha última actualización', 'Fuente', 'Estado de validación', 'ID origen'];
 var COLUMNAS_SYS_INSTANCIA_ = ['Clave', 'Valor'];
+var COLUMNAS_SYS_TAREAS_ = ['ID operación', 'ID tarea', 'Ciclo', 'ID clase Classroom', 'Título', 'Descripción', 'ID plantilla', 'Hoja inicial', 'Hoja final', 'Fecha límite', 'Estado', 'Fecha registro', 'Simulación'];
 var COLUMNAS_CFG_PARAMETROS_ = ['Código', 'Valor', 'Tipo', 'Grupo', 'Caso de uso', 'Descripción', 'Editable'];
 var COLUMNAS_CFG_CATALOGOS_ = ['Catálogo', 'ID', 'Descripción', 'Extra (JSON)'];
 var CLAVES_SYS_INSTANCIA_ = ['VERSION_ESTRUCTURA', 'ID_CARPETA', 'ID_REGISTRO', 'ID_CARPETA_PLANTILLAS', 'ID_CARPETA_CONSOLIDADOS', 'FECHA_CREACION'];
@@ -31,6 +32,7 @@ function pestanasRequeridasInstancia_() {
   bd.push({ nombre: 'CFG - Parámetros', columnas: COLUMNAS_CFG_PARAMETROS_, filas: filasParametrosInstancia_(), texto: true });
   bd.push({ nombre: 'CFG - Catálogos', columnas: COLUMNAS_CFG_CATALOGOS_, filas: filasCatalogosInstancia_(), texto: true });
   bd.push({ nombre: 'SYS - Instancia', columnas: COLUMNAS_SYS_INSTANCIA_, oculta: true, texto: true });
+  bd.push({ nombre: 'SYS - Tareas', columnas: COLUMNAS_SYS_TAREAS_, oculta: true, texto: true });
 
   registro.push({ nombre: 'LEER PRIMERO', columnas: ['Instrucciones'], filas: [
     ['Complete solo las pestañas «R - …» que le hayan asignado, a partir de la segunda fila.'],
@@ -84,6 +86,10 @@ function filasCatalogosInstancia_() {
   [['2026-II', 'Ciclo 2026-II', 'ACTIVO', '2026-08-17', '2026-12-31'], ['2026-I', 'Ciclo 2026-I', 'CERRADO', '2026-03-16', '2026-06-30'],
     ['2025-II', 'Ciclo 2025-II', 'CERRADO', '2025-08-18', '2025-12-31']
   ].forEach(function(c) { agregar('ciclosAcademicos', c[0], c[1], { estado: c[2], fechaInicio: c[3], fechaFin: c[4] }); });
+  // CA9: clases de Classroom por ciclo (no es catálogo requerido).
+  agregar('clasesClassroom', 'DEMO-CLS-2026-II', 'Investigadores 2026-II', { ciclo: '2026-II', estudiantes: ['Mariana Quispe', 'Jorge Ríos', 'Valeria Soto'] });
+  agregar('clasesClassroom', 'DEMO-CLS-2026-I', 'Investigadores 2026-I', { ciclo: '2026-I', estudiantes: ['Ana Torres', 'Renzo Paredes'] });
+  agregar('clasesClassroom', 'DEMO-CLS-2025-II', 'Investigadores 2025-II', { ciclo: '2025-II', estudiantes: ['Ana Torres', 'Renzo Paredes'] });
   [['categoriasDocente', [['CAT-PRI', 'Principal'], ['CAT-ASO', 'Asociado'], ['CAT-AUX', 'Auxiliar']]],
     ['dedicaciones', [['DED-DE', 'Dedicación Exclusiva'], ['DED-TC', 'Tiempo Completo'], ['DED-TP', 'Tiempo Parcial']]],
     ['nivelesRenacyt', [['REN-I', 'Nivel I'], ['REN-II', 'Nivel II'], ['REN-III', 'Nivel III'], ['REN-IV', 'Nivel IV'], ['REN-V', 'Nivel V'], ['REN-VI', 'Nivel VI'], ['REN-VII', 'Nivel VII'], ['REN-SC', 'Sin clasificación']]],

@@ -1,6 +1,6 @@
 <!-- MÓDULO: Flujos alternativos del módulo Tareas y control de transacciones (CU-002) -->
 <!-- Se incluye después de Scripts en Index y reutiliza su estado global (plantillas,        -->
-<!-- MAPEO_CLASES, cicloEstadoActual, temporizadorTarea). Los pasos referenciados            -->
+<!-- cicloEstadoActual, temporizadorTarea). Los pasos referenciados            -->
 <!-- corresponden al flujo básico y a los flujos alternativos de GCC_Empiria_CU-002.          -->
 <script>
   // INICIO: Modelo simulado del entorno de Google Classroom
@@ -8,24 +8,7 @@
   // por lo que las validaciones previas se apoyan en este modelo. El ciclo activo
   // 2026-II conserva su comportamiento del flujo básico.
 
-  // Fechas de fin de ciclo derivadas del tipo de semestre (supuesto de prototipo
-  // acordado para FA-010, paso 28): los ciclos I terminan el 30/06 y los II el 31/12.
-  var FIN_CICLO_SIMULADO = {
-    'Ciclo 2026-II': '2026-12-31',
-    'Ciclo 2026-I': '2026-06-30',
-    'Ciclo 2025-II': '2025-12-31'
-  };
-
-  // Lista de estudiantes por clase: en el prototipo las clases registradas tienen
-  // estudiantes; una clase no listada se trata como sin estudiantes asignados (FA-009).
-  var ESTUDIANTES_CLASE_SIMULADOS = {
-    'Investigadores 2026-II': ['Mariana Quispe', 'Jorge Ríos', 'Valeria Soto'],
-    'Investigadores 2026-I': ['Ana Torres', 'Renzo Paredes'],
-    'Investigadores 2025-II': ['Ana Torres', 'Renzo Paredes']
-  };
-
-  // Registro de tareas creadas en la sesión (sustituye la consulta a Classroom para FA-011).
-  var tareasRegistradasClassroom = [];
+  // Las clases, fechas de fin y tareas salen del contexto de la instancia (CA10, Alpine.store('tareas').contexto).
 
   // Transacciones y auditoría del sistema (RN-002-05, RN-002-07).
   var transaccionesEmpiria = [];
@@ -40,7 +23,8 @@
 
   // INICIO: FA-010 (paso 28) y modelo de fechas de ciclo
   function fechaFinCicloSimulada(ciclo) {
-    return FIN_CICLO_SIMULADO[ciclo] || null;
+    var c = Alpine.store('tareas').contexto.ciclos.find(function(x) { return x.nombre === ciclo; });
+    return c && c.fechaFin || null;
   }
 
   function excedeFinCicloEntrega(fechaStr, horaStr) {
@@ -57,14 +41,15 @@
   // El modelo simulado se ajusta dinámicamente a las condiciones de prueba activas.
   function claseCicloSimulada(ciclo) {
     // FA-005: el ciclo puede carecer de clase de Classroom (Condición: FA-005).
-    if (typeof estaConPrueba === 'function' && estaConPrueba('sinClase')) return '';
-    return typeof MAPEO_CLASES !== 'undefined' && MAPEO_CLASES[ciclo] ? MAPEO_CLASES[ciclo] : '';
+    if (typeof estaConPrueba === 'function' && estaConPrueba('sinClase')) return null;
+    var clase = Alpine.store('tareas').contexto.clases[ciclo];
+    return clase || null;
   }
 
   function estudiantesClaseSimulados(clase) {
     // FA-009: la clase puede carecer de estudiantes asignados (Condición: FA-009).
     if (typeof estaConPrueba === 'function' && estaConPrueba('sinEstudiantes')) return [];
-    return Object.prototype.hasOwnProperty.call(ESTUDIANTES_CLASE_SIMULADOS, clase) ? ESTUDIANTES_CLASE_SIMULADOS[clase] : null;
+    return clase.estudiantes;
   }
 
   // Existencia en Drive simulada: la plantilla debe registrar un enlace de Google Sheets.
@@ -87,6 +72,11 @@
   // precondiciones del flujo básico. No altera el ciclo activo del prototipo.
   function validarPrecondicionesTarea() {
     var ciclo = document.getElementById('input-ciclo-context').value;
+
+    if (Alpine.store('tareas').errorContexto) {
+      alert('No se pudo leer el contexto de la instancia. ' + Alpine.store('tareas').errorContexto);
+      return false;
+    }
 
     // FA-005 (paso 11): el ciclo debe tener clase de Classroom registrada.
     var clase = claseCicloSimulada(ciclo);
@@ -172,7 +162,7 @@
   // INICIO: FA-011 · Registro de tareas de la sesión y control de título duplicado
   function existeTareaMismoNombre(ciclo, titulo) {
     // Coincidencia exacta del nombre, igual que el control de Classroom.
-    return tareasRegistradasClassroom.some(function(t) { return t.ciclo === ciclo && t.titulo === titulo; });
+    return Alpine.store('tareas').contexto.tareas.some(function(t) { return t.estado === 'Completado' && t.ciclo === ciclo && t.titulo === titulo; });
   }
   // FIN: FA-011 · Título duplicado
 
@@ -226,7 +216,7 @@
     transaccion.esperandoReintento = false;
     transaccion.enVuelo = true;
     try {
-      var respuesta = await llamarServidor('publicarActividadDemo', [datos, { sesion: Alpine.store('tareas').sesion, comportamiento: comportamientoClassroom() }]);
+      var respuesta = await llamarServidor('publicarActividadDemo', [datos, { comportamiento: comportamientoClassroom() }]);
       transaccion.respuestaPendiente = { respuesta: respuesta };
     } catch (error) {
       transaccion.respuestaPendiente = { error: error };
@@ -267,13 +257,8 @@
   // INICIO: Confirmación de la publicación (pasos 39 a 45 del flujo básico)
   // Consolida la lógica de éxito previa del módulo Tareas.
   function completarPublicacionTransaccion(transaccion, datos) {
-    var plantillaUsada = plantillas.find(function(p) { return p.id === datos.plantillaId; });
-    if (plantillaUsada) {
-      plantillaUsada.estado = 'en_uso';
-      plantillaUsada.cicloAsociado = datos.ciclo;
-    }
-    // RN-002-09: la tarea queda asociada al ciclo y a la plantilla seleccionada.
-    tareasRegistradasClassroom.push({ ciclo: datos.ciclo, clase: claseCicloSimulada(datos.ciclo), titulo: datos.titulo, idTarea: transaccion.idTarea, plantilla: datos.plantillaId });
+    // CA12: «en uso» y el duplicado salen de la BD de la instancia (RN-002-09).
+    Alpine.store('tareas').recargarTrasOperacion();
     finalizarTransaccion(transaccion.id, 'Completado', transaccion.idTarea); // paso 40
     registrarAuditoria('Publicación', 'Tarea "' + datos.titulo + '" publicada en Classroom para ' + datos.ciclo + '.', datos.ciclo, transaccion.idTarea); // paso 41
 
@@ -298,8 +283,9 @@
     if (!transaccion.datos) { finalizarTransaccion(transaccion.id, 'Cancelado'); resetearBotonCrear(); return true; }
     tareas.cancelando = true;
     try {
-      var respuesta = await llamarServidor('cancelarActividadDemo', [transaccion.datos.idOperacion, tareas.sesion]);
+      var respuesta = await llamarServidor('cancelarActividadDemo', [transaccion.datos.idOperacion]);
       if (!respuesta || respuesta.idOperacion !== transaccion.datos.idOperacion || respuesta.estado !== 'Cancelado') throw new Error('Cancelación no confirmada.');
+      Alpine.store('tareas').recargarTrasOperacion();
       finalizarTransaccion(transaccion.id, 'Cancelado');
       registrarAuditoria('Cancelación', 'Cancelación y reversión de la simulación confirmadas por Apps Script.', transaccion.ciclo);
       tareas.errorPublicacion = '';
