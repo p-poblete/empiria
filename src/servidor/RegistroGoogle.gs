@@ -13,11 +13,12 @@ function configuracionRegistro_(instancia) {
   var correo = Session.getActiveUser().getEmail();
   var administradores = JSON.parse(props.getProperty('EMPIRIA_ADMINISTRADORES') || '[]');
   if (!correo || !Array.isArray(administradores) || administradores.indexOf(correo) === -1) errorRegistro_('ACCESO_DENEGADO');
-  var abierta = abrirInstancia_(instancia || instanciaEditorRegistro_(), true);
+  // BD y plantilla del ciclo activo; el esquema es el esquema.json de la raíz.
+  var abierta = abrirInstanciaCicloActivo_(instancia || instanciaEditorRegistro_(), true);
   var bd = abierta.ids.bd;
   var plantilla = abierta.ids.registro;
   if (!bd || !plantilla || bd === plantilla) errorRegistro_('CONFIGURACION_INVALIDA');
-  return { instancia: abierta.id, bd: bd, plantilla: plantilla, correo: correo };
+  return { instancia: abierta.id, bd: bd, plantilla: plantilla, correo: correo, esquema: expandirEsquema_(esquemaInstancia_(abierta)), ids: abierta.ciclo.ids };
 }
 
 function tablaRegistro_(libro, nombre) {
@@ -46,7 +47,7 @@ function protegerLibroRegistro_(instancia, libro) {
   var config = configuracionRegistro_(instancia);
   libro.getSheets().forEach(function(hoja) {
     var nombre = hoja.getName();
-    var rangos = rangosEditablesRegistro_(nombre, hoja.getMaxRows(), hoja.getMaxColumns());
+    var rangos = rangosEditablesRegistro_(nombre, hoja.getMaxRows(), hoja.getMaxColumns(), config.esquema);
     var protecciones = hoja.getProtections(SpreadsheetApp.ProtectionType.SHEET).filter(function(p) { return p.getDescription().indexOf('Empiria —') === 0; });
     var proteccion = protecciones[0] || hoja.protect();
     proteccion.setDescription('Empiria — estructura y campos técnicos; datos académicos editables');
@@ -55,24 +56,24 @@ function protegerLibroRegistro_(instancia, libro) {
     proteccion.removeEditors(proteccion.getEditors().filter(function(usuario) { return usuario.getEmail() !== Session.getEffectiveUser().getEmail(); }));
     if (proteccion.canDomainEdit()) proteccion.setDomainEdit(false);
     proteccion.setUnprotectedRanges(rangos.map(function(r) { return hoja.getRange(r.fila, r.columna, r.filas, r.columnas); }));
-    if (nombre.indexOf('R - ') === 0 && nombre !== 'R - Base') hoja.hideColumns(1, contratoSeccionRegistro_(nombre).inicioDatos);
+    if (nombre.indexOf('R - ') === 0 && nombre !== 'R - Base') hoja.hideColumns(1, contratoSeccionRegistro_(nombre, config.esquema).inicioDatos);
   });
   return { archivo: libro.getId(), operador: config.correo, limite: 'El propietario puede cambiar las protecciones.' };
 }
 
 function prepararPlantillaRegistro_(instancia, seleccion, nombre) {
   var config = configuracionRegistro_(instancia);
-  var secciones = seccionesRegistro_(seleccion);
+  var secciones = seccionesRegistro_(seleccion, config.esquema);
   var conservar = secciones.principales.concat(secciones.auxiliares);
   var original = SpreadsheetApp.openById(config.plantilla);
   conservar.forEach(function(n) { if (!original.getSheetByName(n)) errorRegistro_('PLANTILLA_INCOMPLETA'); });
-  var base = leerCapturaRegistro_(original, seleccion);
+  var base = leerCapturaRegistro_(original, seleccion, config.esquema);
   if (Object.keys(base).some(function(n) { return base[n].filas.some(function(f) { return f.some(function(v) { return v !== '' && v != null; }); }); })) errorRegistro_('PLANTILLA_CONTIENE_DATOS');
   var copia = DriveApp.getFileById(config.plantilla).makeCopy(String(nombre || 'Empiria — actividad de seguimiento'));
   try {
     var libro = SpreadsheetApp.openById(copia.getId());
     libro.getSheets().forEach(function(hoja) { if (conservar.indexOf(hoja.getName()) === -1) libro.deleteSheet(hoja); });
-    libro.getSheetByName('SYS - Contexto').getRange(2, 2).setValue(String(ESQUEMA_REGISTRO.version));
+    libro.getSheetByName('SYS - Contexto').getRange(2, 2).setValue(String(config.esquema.version));
     ['R - Participantes', 'R - Actividades'].forEach(function(n) {
       var hoja = libro.getSheetByName(n);
       if (!hoja) return;
@@ -81,7 +82,7 @@ function prepararPlantillaRegistro_(instancia, seleccion, nombre) {
     });
     protegerLibroRegistro_(config.instancia, libro);
     SpreadsheetApp.flush();
-    return { idPlantillaTarea: copia.getId(), secciones: secciones, version: ESQUEMA_REGISTRO.version, publicado: false };
+    return { idPlantillaTarea: copia.getId(), secciones: secciones, version: config.esquema.version, publicado: false };
   } catch (error) {
     // Solo descarta la copia recién creada, nunca la plantilla maestra.
     copia.setTrashed(true);
@@ -108,9 +109,9 @@ function contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, permit
   var seleccion = tablaRegistro_(bd, 'SYS - Secciones asignadas').filas.filter(function(s) {
     return String(s['ID clase Classroom']) === String(idClase) && String(s['ID tarea Classroom']) === String(idTarea);
   });
-  if (!seleccion.length || seleccion.some(function(s) { return String(s['Versión esquema']) !== String(ESQUEMA_REGISTRO.version) || String(s['ID plantilla de tarea']) !== String(asignaciones[0]['ID plantilla']); })) errorRegistro_('CONTRATO_ASIGNACION_INVALIDO');
+  if (!seleccion.length || seleccion.some(function(s) { return String(s['Versión esquema']) !== String(config.esquema.version) || String(s['ID plantilla de tarea']) !== String(asignaciones[0]['ID plantilla']); })) errorRegistro_('CONTRATO_ASIGNACION_INVALIDO');
   var principales = seleccion.filter(function(s) { return s['Tipo de sección'] === 'Principal'; }).map(function(s) { return s['Sección captura']; });
-  var esperado = seccionesRegistro_(principales);
+  var esperado = seccionesRegistro_(principales, config.esquema);
   var todas = esperado.principales.concat(esperado.auxiliares).sort();
   if (JSON.stringify(todas) !== JSON.stringify(seleccion.map(function(s) { return s['Sección captura']; }).sort())) errorRegistro_('AUXILIARES_INVALIDAS');
   var archivos = (entrega.assignmentSubmission && entrega.assignmentSubmission.attachments || []).filter(function(a) { return a.driveFile && a.driveFile.id; });
@@ -119,7 +120,7 @@ function contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, permit
   var idArchivo = String(archivos[0].driveFile.id);
   if ([config.bd, config.plantilla, String(asignaciones[0]['ID plantilla'])].indexOf(idArchivo) !== -1) errorRegistro_('ARCHIVO_NO_INDIVIDUAL');
   return { instancia: config.instancia, bd: bd, idClase: String(idClase), idTarea: String(idTarea), idEntrega: String(idEntrega), idArchivo: idArchivo,
-    idPersona: String(personas[0]['ID investigador Empiria']), idUsuario: String(entrega.userId), estadoEntrega: entrega.state, ciclo: asignaciones[0]['Ciclo de asignación'], seleccion: principales };
+    idPersona: String(personas[0]['ID investigador Empiria']), idUsuario: String(entrega.userId), estadoEntrega: entrega.state, ciclo: asignaciones[0]['Ciclo de asignación'], seleccion: principales, esquema: config.esquema };
 }
 
 function vincularArchivoEntregaRegistro_(contexto) {
@@ -132,14 +133,14 @@ function vincularArchivoEntregaRegistro_(contexto) {
     'Estado Classroom': contexto.estadoEntrega, 'Fecha actualización origen': new Date() }, fila && fila._fila);
 }
 
-function leerCapturaRegistro_(libro, seleccion) {
-  var secciones = seccionesRegistro_(seleccion);
+function leerCapturaRegistro_(libro, seleccion, esquema) {
+  var secciones = seccionesRegistro_(seleccion, esquema);
   var nombres = secciones.principales.concat(secciones.auxiliares.filter(function(n) { return n.indexOf('R - ') === 0; }));
   var instantanea = {};
   nombres.forEach(function(nombre) {
     var hoja = libro.getSheetByName(nombre);
     if (!hoja) errorRegistro_('SECCION_ASIGNADA_AUSENTE');
-    var contrato = contratoSeccionRegistro_(nombre);
+    var contrato = contratoSeccionRegistro_(nombre, esquema);
     if (hoja.getLastRow() > 2000) errorRegistro_('LIMITE_FILAS');
     if (hoja.getLastColumn() > contrato.columnas.length) errorRegistro_('COLUMNAS_AÑADIDAS');
     var rango = hoja.getRange(1, 1, Math.max(1, hoja.getLastRow()), contrato.columnas.length);
@@ -165,11 +166,11 @@ function diagnosticarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
   var libro = SpreadsheetApp.openById(contexto.idArchivo);
   var origenes = tablaRegistro_(contexto.bd, 'SYS - Orígenes').filas.filter(function(o) { return coincideOrigenRegistro_(o, contexto); });
   var conocidos = conocidosRegistro_(contexto.bd, origenes);
-  var plan = planificarCapturaRegistro_(leerCapturaRegistro_(libro, contexto.seleccion), contexto.seleccion, conocidos);
-  var necesarias = seccionesRegistro_(contexto.seleccion);
+  var plan = planificarCapturaRegistro_(leerCapturaRegistro_(libro, contexto.seleccion, contexto.esquema), contexto.seleccion, conocidos, contexto.esquema);
+  var necesarias = seccionesRegistro_(contexto.seleccion, contexto.esquema);
   var protecciones = libro.getSheets().filter(function(h) { return necesarias.principales.concat(necesarias.auxiliares).indexOf(h.getName()) !== -1; }).map(function(h) {
     var p = h.getProtections(SpreadsheetApp.ProtectionType.SHEET).filter(function(p) { return !p.isWarningOnly(); });
-    var esperado = rangosEditablesRegistro_(h.getName(), h.getMaxRows(), h.getMaxColumns());
+    var esperado = rangosEditablesRegistro_(h.getName(), h.getMaxRows(), h.getMaxColumns(), contexto.esquema);
     var actual = p.length === 1 ? p[0].getUnprotectedRanges().map(function(r) { return { fila: r.getRow(), columna: r.getColumn(), filas: r.getNumRows(), columnas: r.getNumColumns() }; }) : [];
     return { seccion: h.getName(), protegida: p.length === 1, rangosCorrectos: p.length === 1 && JSON.stringify(esperado) === JSON.stringify(actual), dominioPuedeEditar: p.length === 1 ? consultarDominioProteccionRegistro_(p[0]) : null };
   });
@@ -181,7 +182,7 @@ function aplicarProteccionesEntregaRegistro_(instancia, idClase, idTarea, idEntr
   var contexto = contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega, true);
   var libro = SpreadsheetApp.openById(contexto.idArchivo);
   // Valida encabezados y fórmulas antes de tocar protecciones de una copia.
-  leerCapturaRegistro_(libro, contexto.seleccion);
+  leerCapturaRegistro_(libro, contexto.seleccion, contexto.esquema);
   return protegerLibroRegistro_(contexto.instancia, libro);
 }
 

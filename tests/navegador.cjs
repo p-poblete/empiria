@@ -7,7 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
-const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
+const { servidorConInstancia, servidorDemo, paginaCompuesta, libroCiclo, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
+const { crearDrive } = require('./dobles-drive.cjs');
 
 (async function() {
   // Como doGet con ?instancia=…&vista=…&ciclo=…: la instancia de prueba (ID fijo) y el origen local como urlApp.
@@ -130,18 +131,18 @@ const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = re
       const { s: backend } = servidorConInstancia();
       await paginaConfig({ estado: 'sin_instancia', id: '', nombre: '', editable: false, faltantes: [], invalidos: [] }, backend, async page => {
         await expect(page.locator('main h2')).toHaveText('Configuración de Empiria');
-        await expect(page.locator('[role="alert"]')).toHaveText('Aún no hay una instancia seleccionada.');
+        await expect(page.locator('#motivo-config')).toHaveText('Aún no hay una instancia seleccionada.');
         await expect(page.locator('#titulo-crear')).toBeVisible();
         await expect(page.locator('#nombre-instancia')).toHaveCount(0);
         await expect(page.locator('#btn-reportes')).toHaveCount(0);
       });
       console.log('OK ' + (++cuenta) + ': Config sin instancia (CA1)');
       const { s, drive, id } = servidorConInstancia();
-      const libro = drive.libroPorNombre(id, 'Empiria_Base_de_Datos').api;
+      const libro = libroCiclo(drive, id).api;
       libro.deleteSheet(libro.getSheetByName('SYS - Errores'));
       const v = s.validarInstancia_(id);
       await paginaConfig({ estado: v.estado, id, nombre: v.nombre, editable: v.editable, faltantes: v.faltantes, invalidos: v.invalidos }, s, async page => {
-        await expect(page.locator('[role="alert"]')).toHaveText('La instancia está incompleta.');
+        await expect(page.locator('#motivo-config')).toHaveText('La instancia está incompleta.');
         await expect(page.locator('li')).toHaveCount(1);
         await expect(page.getByRole('button', { name: 'Generar lo que falta' })).toBeVisible();
         await page.getByRole('button', { name: 'Generar lo que falta' }).click();
@@ -150,6 +151,102 @@ const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = re
         await expect(page.getByRole('link', { name: 'Abrir Empiria con esta instancia' })).toHaveAttribute('target', '_top');
       });
       console.log('OK ' + (++cuenta) + ': Config con instancia incompleta y reparación (CA3)');
+      // Fase 2 (CA7, CA8, CA12): crear la raíz → «Abrir el primer ciclo» → instancia válida.
+      const dobleDrive = crearDrive();
+      const nuevo = servidorDemo({ servicios: { DriveApp: dobleDrive.DriveApp, SpreadsheetApp: dobleDrive.SpreadsheetApp, MimeType: dobleDrive.MimeType, Session: dobleDrive.Session,
+        ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/PRUEBA/exec' }) } } });
+      await paginaConfig({ estado: 'sin_instancia', id: '', nombre: '', editable: false, faltantes: [], invalidos: [] }, nuevo, async page => {
+        await expect(page.locator('#titulo-ciclo')).toBeHidden();
+        await page.locator('#campo-nombre').fill('Grupo nuevo');
+        await page.getByRole('button', { name: 'Crear instancia' }).click();
+        await expect(page.getByText('La instancia aún no tiene un ciclo activo.')).toBeVisible();
+        await expect(page.locator('#titulo-ciclo')).toHaveText('Abrir el primer ciclo');
+        const abrir = page.getByRole('button', { name: 'Abrir ciclo' });
+        await expect(abrir).toBeDisabled();
+        await page.locator('#campo-ciclo').fill('2026-II');
+        await page.locator('#campo-inicio').fill('2026-08-17');
+        await page.locator('#campo-fin').fill('2026-08-01');
+        await abrir.click();
+        await expect(page.getByText(/fecha de fin debe ser posterior/)).toBeVisible();
+        await page.locator('#campo-fin').fill('2026-12-31');
+        await abrir.click();
+        await expect(page.getByText('Instancia válida: Empiria · Grupo nuevo.')).toBeVisible();
+        await expect(page.locator('#titulo-ciclo')).toBeHidden();
+        await expect(page.getByRole('link', { name: 'Abrir Empiria con esta instancia' })).toHaveAttribute('target', '_top');
+      });
+      // Esquema inválido: la lista de errores se muestra como texto.
+      const { s: conEsquema, drive: driveEsquema, id: idEsquema } = servidorConInstancia();
+      driveEsquema.archivoPorNombre(idEsquema, 'esquema.json').contenido = '{"version": 4, "tablas": "<b>x</b>"}';
+      const ve = conEsquema.validarInstancia_(idEsquema);
+      await paginaConfig({ estado: ve.estado, id: idEsquema, nombre: ve.nombre, editable: ve.editable, faltantes: ve.faltantes, invalidos: ve.invalidos, errores: ve.errores, avisos: ve.avisos }, conEsquema, async page => {
+        await expect(page.locator('#motivo-config')).toHaveText(/esquema\.json\) no es válido/);
+        await expect(page.locator('#errores-esquema li')).toHaveCount(ve.errores.length);
+        await expect(page.locator('#errores-esquema b')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Generar lo que falta' })).toBeHidden();
+      });
+      console.log('OK ' + (++cuenta) + ': Config crea la raíz, abre el primer ciclo y lista errores del esquema (fase 2)');
+      // Editor del esquema (CA18–CA20): esquema inválido → validar con error → guardar uno válido.
+      const { s: editor, drive: driveEditor, id: idEditor } = servidorConInstancia();
+      driveEditor.archivoPorNombre(idEditor, 'esquema.json').contenido = '{"version": 3, "tablas": []}';
+      const vi = editor.validarInstancia_(idEditor);
+      await paginaConfig({ estado: vi.estado, id: idEditor, nombre: vi.nombre, editable: vi.editable, faltantes: [], invalidos: [], errores: vi.errores, avisos: [] }, editor, async page => {
+        const area = page.getByLabel('Contenido del esquema');
+        await expect(page.locator('#titulo-esquema')).toHaveText('Esquema de tablas');
+        await expect(area).toBeFocused();
+        await expect(area).toHaveValue('{"version": 3, "tablas": []}');
+        assert.ok(await area.evaluate(a => a.rows >= 20 && getComputedStyle(a).fontFamily.includes('mono')), 'área monoespaciada de al menos 20 líneas');
+        await expect(page.locator('ul[role="alert"]#esquema-errores li').first()).toBeVisible();
+        // Validar con un error: se lista como texto y no se guarda nada.
+        await area.fill('{"version": 4, "tablas": "<b>x</b>"}');
+        await page.getByRole('button', { name: 'Validar' }).click();
+        await expect(page.locator('#esquema-errores li').first()).toContainText('tablas');
+        await expect(page.locator('#esquema-errores b')).toHaveCount(0);
+        assert.equal(JSON.parse(driveEditor.archivoPorNombre(idEditor, 'esquema.json').contenido).version, 3);
+        // Guardar uno válido: sale de esquema_invalido.
+        const bueno = JSON.parse(JSON.stringify(editor.ESQUEMA_PREDETERMINADO_));
+        bueno.tablas.find(t => t.destino === 'DB - Journal').columnas.push({ nombre: 'DOI', tipo: 'url' });
+        await area.fill(JSON.stringify(bueno, null, 2));
+        await page.getByRole('button', { name: 'Guardar y aplicar' }).click();
+        await expect(page.getByText('Esquema guardado y aplicado (versión 5).')).toBeVisible();
+        await expect(page.locator('#esquema-errores li')).toHaveCount(0);
+        await expect(page.locator('#esquema-anadidas li').first()).toBeVisible();
+        await expect(page.locator('#motivo-config')).toBeHidden();
+        await expect(page.getByText(/La instancia aún no tiene un ciclo activo|Instancia válida/).first()).toBeVisible();
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'sin desbordamiento horizontal a ' + width);
+        }
+      });
+      // Con tareas publicadas, Guardar y Restaurar piden confirmación; un lector no ve los botones de escritura.
+      const { s: conTareas, drive: driveTareas, id: idTareas } = servidorConInstancia();
+      const vt = conTareas.validarInstancia_(idTareas);
+      await paginaConfig({ estado: vt.estado, id: idTareas, nombre: vt.nombre, editable: vt.editable, faltantes: [], invalidos: [], errores: [], avisos: [], url: 'https://x/exec?instancia=' + idTareas }, conTareas, async page => {
+        const area = page.getByLabel('Contenido del esquema');
+        await expect(area).toHaveValue(/"version": 4/);
+        const mensajes = [];
+        page.on('dialog', d => { mensajes.push(d.message()); d.dismiss(); });
+        const otro = JSON.parse(await area.inputValue());
+        otro.tablas.find(t => t.destino === 'DB - Journal').columnas.push({ nombre: 'DOI' });
+        await area.fill(JSON.stringify(otro));
+        await page.getByRole('button', { name: 'Guardar y aplicar' }).click();
+        await page.getByRole('button', { name: 'Restaurar predeterminado' }).click();
+        assert.deepEqual(mensajes.map(m => m.replace(/ ¿Continuar\?$/, '')), Array(2).fill('Hay 1 tareas publicadas en este ciclo; sus entregas dejarán de recolectarse.'));
+        assert.equal(JSON.parse(driveTareas.archivoPorNombre(idTareas, 'esquema.json').contenido).version, 4);
+        page.removeAllListeners('dialog');
+        page.on('dialog', d => d.accept());
+        await page.getByRole('button', { name: 'Guardar y aplicar' }).click();
+        await expect(page.getByText('Esquema guardado y aplicado (versión 5).')).toBeVisible();
+      });
+      const { s: lector, drive: driveLector, id: idLector } = servidorConInstancia();
+      driveLector.estado.acceso = 'VIEW';
+      const vl = lector.validarInstancia_(idLector);
+      await paginaConfig({ estado: vl.estado, id: idLector, nombre: vl.nombre, editable: vl.editable, faltantes: [], invalidos: [], errores: [], avisos: [] }, lector, async page => {
+        await expect(page.getByLabel('Contenido del esquema')).toHaveJSProperty('readOnly', true);
+        await expect(page.getByRole('button', { name: 'Guardar y aplicar' })).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Restaurar predeterminado' })).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Validar' })).toBeVisible();
+      });
+      console.log('OK ' + (++cuenta) + ': Config edita el esquema: validar con error, guardar, confirmación y solo lectura (CA19, CA20)');
     }
     await escenario('Tareas: catálogo del servidor, carga, doble envío y éxito', async ({ page, control, llamadas }) => {
       await prepararTarea(page);
@@ -425,7 +522,7 @@ const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = re
 
     await escenario('Reportes: títulos del servidor se presentan como texto y enlaces inseguros se omiten', async ({ page, drive }) => {
       // La primera publicación sembrada (DEMO-PUB-1, conferencia) pasa a ser hostil.
-      const hoja = drive.libroPorNombre(ID_INSTANCIA_PRUEBA, 'Empiria_Base_de_Datos').api.getSheetByName('DB - Conferencia');
+      const hoja = libroCiclo(drive).api.getSheetByName('DB - Conferencia');
       const cabecera = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
       const fila = hoja.getRange(2, 1, hoja.getLastRow() - 1, cabecera.length).getValues().findIndex(f => f[0] === 'DEMO-PUB-1') + 2;
       hoja.getRange(fila, cabecera.indexOf('TÍTULO DEL ARTÍCULO') + 1).setValue('<img src=x onerror="window.inyectado=true">');
@@ -454,7 +551,7 @@ const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = re
       await entrar(page, 'configuracion');
       await page.waitForFunction(() => !Alpine.store('sistema').cargandoCatalogos);
       assert.equal(await page.evaluate(() => Alpine.store('sistema').errorCatalogos), '');
-      assert.equal(await page.evaluate(() => Alpine.store('sistema').valor('CICLO_VIGENTE')), '2026-II');
+      assert.equal(await page.evaluate(() => Alpine.store('sistema').valor('NOMBRE_INSTITUCION')), 'Universidad de prueba');
       await expect(page.locator('#parametros-origen')).toHaveText(/Leídos de la instancia/);
       control.obtenerParametrosSistema = { error: 'INSTANCIA: no encontrada o sin acceso' };
       await page.locator('#btn-recargar-parametros').click();
@@ -465,15 +562,15 @@ const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = re
       await expect(page.locator('#aviso-instancia-enlace')).toHaveAttribute('target', '_top');
       await page.locator('#aviso-instancia button').click();
       control.actualizarParametroSistema = { error: 'PERMISO: solo lectura' };
-      await page.locator('[data-parametro="CICLO_VIGENTE"] input').fill('2026-I');
-      await page.getByRole('button', { name: 'Guardar CICLO_VIGENTE' }).click();
+      await page.locator('[data-parametro="NOMBRE_INSTITUCION"] input').fill('Otra universidad');
+      await page.getByRole('button', { name: 'Guardar NOMBRE_INSTITUCION' }).click();
       await page.locator('#aviso-instancia').waitFor({ state: 'visible' });
       await expect(page.locator('#aviso-instancia-mensaje')).toHaveText('Tu acceso a esta instancia es de solo lectura.');
       await expect(page.locator('#aviso-instancia-enlace')).toBeHidden();
       await page.locator('#aviso-instancia button').click();
       delete control.actualizarParametroSistema;
-      await page.getByRole('button', { name: 'Guardar CICLO_VIGENTE' }).click();
-      await expect(page.locator('[data-parametro="CICLO_VIGENTE"] [role="status"]')).toHaveText('Guardado en la instancia.');
+      await page.getByRole('button', { name: 'Guardar NOMBRE_INSTITUCION' }).click();
+      await expect(page.locator('[data-parametro="NOMBRE_INSTITUCION"] [role="status"]')).toHaveText('Guardado en la instancia.');
       await entrar(page, 'plantillas');
       await expect(page.locator('#enlace-carpeta-plantillas')).toHaveAttribute('href', /^https:\/\/drive\.google\.com\/drive\/folders\//);
     });

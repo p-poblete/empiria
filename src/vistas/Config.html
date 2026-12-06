@@ -6,14 +6,14 @@
   <!-- CA7b: motivo por el que doGet sirvió Config en lugar de la aplicación ({ motivo }). -->
   <script type="application/json" id="datos-servidor"><?!= datos ?></script>
 </head>
-<body x-data class="text-slate-800 antialiased min-h-screen flex items-center justify-center p-4">
-  <main class="glass-card rounded-2xl p-8 max-w-lg w-full space-y-6 border border-slate-200 shadow-lg">
+<body x-data class="text-slate-800 antialiased min-h-screen flex items-start justify-center p-4">
+  <main class="glass-card rounded-2xl p-8 max-w-lg w-full my-auto break-words space-y-6 border border-slate-200 shadow-lg">
     <header>
       <h1 class="marca-editorial" translate="no">Empiria</h1>
       <h2 class="text-lg font-bold text-slate-900 mt-1">Configuración de Empiria</h2>
     </header>
 
-    <p x-show="$store.config.motivoTexto" x-text="$store.config.motivoTexto" role="alert" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3"></p>
+    <p id="motivo-config" x-show="$store.config.motivoTexto" x-text="$store.config.motivoTexto" role="alert" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3"></p>
 
     <section aria-labelledby="titulo-abrir" class="space-y-3">
       <h3 id="titulo-abrir" class="font-bold text-slate-900">Abrir instancia existente</h3>
@@ -29,6 +29,14 @@
         <ul x-show="$store.config.faltantes.length" class="list-disc pl-5">
           <template x-for="f in $store.config.faltantes" :key="f"><li x-text="f"></li></template>
         </ul>
+        <p x-show="$store.config.errores.length" class="font-semibold text-slate-900">Errores del esquema (esquema.json):</p>
+        <ul x-show="$store.config.errores.length" id="errores-esquema" class="list-disc pl-5 text-red-800">
+          <template x-for="e in $store.config.errores" :key="e"><li x-text="e"></li></template>
+        </ul>
+        <p x-show="$store.config.avisos.length" class="font-semibold text-slate-900">Avisos:</p>
+        <ul x-show="$store.config.avisos.length" id="avisos-instancia" class="list-disc pl-5 text-slate-600">
+          <template x-for="a in $store.config.avisos" :key="a"><li x-text="a"></li></template>
+        </ul>
         <a x-show="$store.config.url" :href="$store.config.url" target="_top" class="inline-block font-semibold text-sky-700 underline">Abrir Empiria con esta instancia</a>
       </div>
     </section>
@@ -37,6 +45,50 @@
       <h3 id="titulo-reparar" class="font-bold text-slate-900">Completar la instancia</h3>
       <p class="text-sm text-slate-600">Crea solo lo que falta; no modifica filas ni pestañas existentes.</p>
       <button type="button" @click="$store.config.reparar()" :disabled="$store.config.ocupado" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Generar lo que falta</button>
+    </section>
+
+    <section x-show="$store.config.puedeAbrirCiclo" aria-labelledby="titulo-ciclo" class="space-y-3">
+      <h3 id="titulo-ciclo" class="font-bold text-slate-900">Abrir el primer ciclo</h3>
+      <p class="text-sm text-slate-600">Crea la carpeta Ciclos/&lt;ciclo&gt; con su base de datos, su registro y sus carpetas.</p>
+      <form @submit.prevent="$store.config.abrirCiclo()" class="space-y-3">
+        <label for="campo-ciclo" class="block text-sm text-slate-700">Ciclo (por ejemplo, 2026-II)</label>
+        <input id="campo-ciclo" type="text" x-model="$store.config.ciclo.id" required pattern="20[0-9]{2}-(I|II)" autocomplete="off" spellcheck="false" placeholder="2026-II" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+        <label for="campo-inicio" class="block text-sm text-slate-700">Fecha de inicio</label>
+        <input id="campo-inicio" type="date" x-model="$store.config.ciclo.fechaInicio" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+        <label for="campo-fin" class="block text-sm text-slate-700">Fecha de fin</label>
+        <input id="campo-fin" type="date" x-model="$store.config.ciclo.fechaFin" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+        <button type="submit" :disabled="$store.config.ocupado || !$store.config.cicloCompleto" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Abrir ciclo</button>
+      </form>
+    </section>
+
+    <section x-show="$store.config.puedeEditarEsquema" aria-labelledby="titulo-esquema" id="seccion-esquema" class="space-y-3">
+      <h3 id="titulo-esquema" class="font-bold text-slate-900">Esquema de tablas</h3>
+      <p class="text-sm text-slate-600">JSON de <code>esquema.json</code> en la raíz: define las tablas de captura (<code class="whitespace-nowrap">R - …</code>) y sus destinos (<code class="whitespace-nowrap">DB - …</code>). <span x-show="$store.config.esqVersion" x-text="'Versión guardada: ' + $store.config.esqVersion + '.'"></span></p>
+      <label for="campo-esquema" class="block text-sm text-slate-700">Contenido del esquema</label>
+      <textarea id="campo-esquema" x-model="$store.config.esqTexto" rows="22" wrap="off" spellcheck="false" :readonly="!$store.config.esqPuedeEditar" class="w-full max-w-full overflow-x-auto read-only:bg-slate-100 font-mono text-xs leading-5 rounded-lg border border-slate-300 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"></textarea>
+      <p x-show="!$store.config.esqPuedeEditar" class="text-sm text-slate-600">Tu acceso es de solo lectura: pide a un editor que lo modifique.</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" @click="$store.config.validarEsquema()" :disabled="$store.config.esqOcupado" class="bg-white text-slate-800 border border-slate-300 font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">Validar</button>
+        <button type="button" x-show="$store.config.esqPuedeEditar" @click="$store.config.guardarEsquema()" :disabled="$store.config.esqOcupado" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Guardar y aplicar</button>
+        <button type="button" x-show="$store.config.esqPuedeEditar" @click="$store.config.restaurarEsquema()" :disabled="$store.config.esqOcupado" class="bg-white text-slate-800 border border-slate-300 font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">Restaurar predeterminado</button>
+      </div>
+      <div class="text-sm space-y-2">
+        <p x-show="$store.config.esqOcupado" role="status">Procesando…</p>
+        <p x-show="$store.config.esqMensaje" x-text="$store.config.esqMensaje" role="status" class="text-emerald-800"></p>
+        <template x-if="$store.config.esqErrores.length">
+          <ul id="esquema-errores" role="alert" class="list-disc pl-5 text-red-800">
+            <template x-for="(e, i) in $store.config.esqErrores" :key="i"><li x-text="e"></li></template>
+          </ul>
+        </template>
+        <p x-show="$store.config.esqAnadidas.length" class="font-semibold text-slate-900">Columnas añadidas:</p>
+        <ul x-show="$store.config.esqAnadidas.length" id="esquema-anadidas" class="list-disc pl-5">
+          <template x-for="(a, i) in $store.config.esqAnadidas" :key="i"><li x-text="a"></li></template>
+        </ul>
+        <p x-show="$store.config.esqAvisos.length" class="font-semibold text-slate-900">Avisos (columnas huérfanas):</p>
+        <ul x-show="$store.config.esqAvisos.length" id="esquema-avisos" class="list-disc pl-5 text-slate-600">
+          <template x-for="(a, i) in $store.config.esqAvisos" :key="i"><li x-text="a"></li></template>
+        </ul>
+      </div>
     </section>
 
     <section aria-labelledby="titulo-crear" class="space-y-3">
@@ -58,7 +110,10 @@
         sin_acceso: 'Instancia no encontrada o sin acceso.',
         incompleta: 'La instancia está incompleta.',
         ambigua: 'La instancia es ambigua: hay elementos duplicados en la carpeta. Deja solo uno de cada nombre en Drive y vuelve a comprobar.',
-        ajena: 'La base de datos pertenece a otra carpeta. Usa la carpeta original o elimina esa copia y vuelve a comprobar.'
+        ajena: 'La base de datos pertenece a otra carpeta. Usa la carpeta original o elimina esa copia y vuelve a comprobar.',
+        antigua: 'Esta carpeta es de la versión anterior de Empiria. Crea una raíz nueva.',
+        esquema_invalido: 'El esquema de tablas (esquema.json) no es válido. Corrige estos errores en el archivo de la raíz y vuelve a comprobar.',
+        sin_ciclo: 'La instancia aún no tiene un ciclo activo. Abre el primer ciclo para empezar.'
       };
       var inicial = datosServidor.motivo || {};
       function motivoDe(estado) { return MOTIVOS[estado] || ''; }
@@ -66,17 +121,79 @@
         texto: inicial.id || '',
         nombre: '',
         ocupado: false,
-        mensaje: '',
+        mensaje: inicial.estado === 'ok' ? 'Instancia válida: ' + inicial.nombre + '.' : '',
         faltantes: [].concat(inicial.faltantes || [], inicial.invalidos || []),
-        url: '',
+        errores: inicial.errores || [],
+        avisos: inicial.avisos || [],
+        ciclo: { id: '', fechaInicio: '', fechaFin: '' },
+        url: inicial.estado === 'ok' ? inicial.url || '' : '',
         estado: inicial.estado || '',
         editable: !!inicial.editable,
         idInstancia: inicial.id || '',
-        motivoTexto: motivoDe(inicial.estado),
+        motivoTexto: inicial.estado === 'ok' ? '' : motivoDe(inicial.estado),
+        get puedeAbrirCiclo() { return this.estado === 'sin_ciclo' && this.editable && this.idInstancia !== ''; },
+        get cicloCompleto() { return /^20\d{2}-(I|II)$/.test(this.ciclo.id.trim()) && this.ciclo.fechaInicio !== '' && this.ciclo.fechaFin !== ''; },
         get puedeReparar() { return this.estado === 'incompleta' && this.editable && this.idInstancia !== '' && this.reparables > 0; },
         reparables: (inicial.faltantes || []).length,
+        esqTexto: '', esqOriginal: '', esqVersion: null, esqErrores: [], esqAvisos: [], esqAnadidas: [], esqMensaje: '',
+        esqId: '', esqTareas: 0, esqPuedeEditar: false, esqOcupado: false,
+        get puedeEditarEsquema() { return this.idInstancia !== '' && ['ok', 'incompleta', 'sin_ciclo', 'esquema_invalido'].indexOf(this.estado) !== -1; },
+        init: function() {
+          if (this.puedeEditarEsquema) this.cargarEsquema(this.estado === 'esquema_invalido');
+        },
+        // Lista de texto plano: Alpine pinta con x-text, nunca con HTML.
+        esqFallo: function(error) { this.esqErrores = ['No se pudo completar la operación: ' + (error && error.message ? error.message : error)]; },
+        cargarEsquema: function(enfocar) {
+          var self = this;
+          self.esqOcupado = true; self.esqId = self.idInstancia;
+          return llamarServidor('obtenerEsquema', [self.idInstancia]).then(function(r) {
+            self.esqTexto = r.texto; self.esqOriginal = r.texto; self.esqVersion = r.version; self.esqTareas = r.tareasPublicadas;
+            self.esqPuedeEditar = !!r.puedeEditar; self.esqErrores = r.errores; self.esqAvisos = r.avisos; self.esqAnadidas = []; self.esqMensaje = '';
+            if (enfocar) setTimeout(function() { var c = document.getElementById('campo-esquema'); if (c) { c.scrollIntoView(); c.focus(); } }, 0);
+          }).catch(function(e) { self.esqFallo(e); }).then(function() { self.esqOcupado = false; });
+        },
+        validarEsquema: function() {
+          var self = this;
+          self.esqOcupado = true; self.esqMensaje = ''; self.esqAnadidas = [];
+          return llamarServidor('validarEsquema', [self.idInstancia, self.esqTexto]).then(function(r) {
+            self.esqErrores = r.errores; self.esqAvisos = r.avisos;
+            if (!r.errores.length) self.esqMensaje = 'El esquema es válido.';
+          }).catch(function(e) { self.esqFallo(e); }).then(function() { self.esqOcupado = false; });
+        },
+        // Hay cambios si las tablas difieren de las guardadas (reformatear no cuenta). Si no se puede leer, lo decide el servidor.
+        esqCambiado: function() {
+          try { return JSON.stringify(JSON.parse(this.esqTexto).tablas) !== JSON.stringify(JSON.parse(this.esqOriginal).tablas); } catch (e) { return true; }
+        },
+        confirmarEsquema: function(hayCambios) {
+          return !(hayCambios && this.esqTareas > 0) || window.confirm('Hay ' + this.esqTareas + ' tareas publicadas en este ciclo; sus entregas dejarán de recolectarse. ¿Continuar?');
+        },
+        guardarEsquema: function() {
+          if (!this.confirmarEsquema(this.esqCambiado())) return Promise.resolve();
+          return this.escribirEsquema('guardarEsquema', [this.idInstancia, this.esqTexto]);
+        },
+        restaurarEsquema: function() {
+          if (!this.confirmarEsquema(true)) return Promise.resolve();
+          return this.escribirEsquema('restaurarEsquema', [this.idInstancia]);
+        },
+        escribirEsquema: function(endpoint, args) {
+          var self = this;
+          self.esqOcupado = true; self.esqMensaje = ''; self.esqAnadidas = [];
+          return llamarServidor(endpoint, args).then(function(r) {
+            self.esqErrores = r.errores; self.esqAvisos = r.avisos;
+            if (r.errores.length) return;
+            self.esqVersion = r.version;
+            self.esqAnadidas = r.reparacion.columnasAnadidas || [];
+            self.esqMensaje = 'Esquema guardado y aplicado (versión ' + r.version + ').';
+            if (r.instancia) self.aplicar(r.instancia);
+            return llamarServidor('obtenerEsquema', [self.idInstancia]).then(function(o) {
+              self.esqTexto = o.texto; self.esqOriginal = o.texto; self.esqTareas = o.tareasPublicadas;
+            });
+          }).catch(function(e) { self.esqFallo(e); }).then(function() { self.esqOcupado = false; });
+        },
         aplicar: function(r) {
           this.faltantes = (r.faltantes || []).concat(r.invalidos || []);
+          this.errores = r.errores || [];
+          this.avisos = r.avisos || [];
           this.reparables = (r.faltantes || []).length;
           this.estado = r.estado;
           this.editable = !!r.editable;
@@ -84,11 +201,12 @@
           this.url = r.estado === 'ok' ? r.url : '';
           this.motivoTexto = '';
           this.mensaje = r.estado === 'ok' ? 'Instancia válida: ' + r.nombre + '.' : motivoDe(r.estado);
-          if (r.estado === 'incompleta' && !r.editable) this.mensaje += ' Tu acceso es de solo lectura: pide a un editor que la complete.';
+          if ((r.estado === 'incompleta' || r.estado === 'sin_ciclo') && !r.editable) this.mensaje += ' Tu acceso es de solo lectura: pide a un editor que la complete.';
+          if (this.puedeEditarEsquema && this.esqId !== this.idInstancia) this.cargarEsquema(r.estado === 'esquema_invalido');
         },
         ejecutar: function(endpoint, args, alCompletar) {
           var self = this;
-          self.ocupado = true; self.mensaje = ''; self.faltantes = []; self.url = ''; self.motivoTexto = '';
+          self.ocupado = true; self.mensaje = ''; self.faltantes = []; self.errores = []; self.avisos = []; self.url = ''; self.motivoTexto = '';
           return llamarServidor(endpoint, args).then(function(r) {
             self.aplicar(r);
             if (alCompletar) alCompletar(r);
@@ -101,7 +219,11 @@
           var self = this;
           return this.ejecutar('crearInstancia', [this.nombre.trim()], function(r) { self.texto = r.id; });
         },
-        reparar: function() { return this.ejecutar('repararInstancia', [this.idInstancia]); }
+        reparar: function() { return this.ejecutar('repararInstancia', [this.idInstancia]); },
+        abrirCiclo: function() {
+          var c = this.ciclo;
+          return this.ejecutar('abrirCiclo', [this.idInstancia, { id: c.id.trim(), fechaInicio: c.fechaInicio, fechaFin: c.fechaFin }]);
+        }
       });
     });
   </script>

@@ -1,8 +1,8 @@
 // INICIO: Consulta y validación de datos para reportes
 // CU-005 real: lee las tablas DB - … y SYS - … de la instancia (docs/MAPEO_SHEETS_CU005.md).
 // FA-012: ESTRUCTURA: pestaña ausente o encabezados alterados. FA-013: REPOSITORIO: fallo de acceso.
-function obtenerDatosReportes(instancia, opciones) {
-  var abierta = abrirInstancia_(instancia);
+function obtenerDatosReportes(instancia, ciclo, opciones) {
+  var abierta = abrirInstanciaCiclo_(instancia, ciclo);
   // Condiciones del prototipo: la petición sigue atravesando google.script.run.
   if (opciones && opciones.condicion === 'estructura') throw new Error('ESTRUCTURA: condición de prueba activa.');
   if (opciones && opciones.condicion === 'repositorio') throw new Error('REPOSITORIO: condición de prueba activa.');
@@ -58,24 +58,23 @@ function primerValorReporte_(fila, columnas) {
   return '';
 }
 
-// Lee una pestaña con un solo getValues y la devuelve como filas { encabezado: valor }.
-function leerFilasInstancia_(libro, def) {
-  var hoja = libro.getSheetByName(def.nombre);
-  if (!hoja) throw new Error('ESTRUCTURA: falta la pestaña ' + def.nombre + '.');
-  if (!encabezadosCoinciden_(hoja, def.columnas)) throw new Error('ESTRUCTURA: los encabezados de ' + def.nombre + ' no coinciden con el esquema.');
-  var ultima;
-  var valores;
-  try {
-    ultima = hoja.getLastRow();
-    valores = ultima < 2 ? [] : hoja.getRange(2, 1, ultima - 1, def.columnas.length).getValues();
-  } catch (e) {
-    throw new Error('REPOSITORIO: no se pudo leer ' + def.nombre + '.', { cause: e });
+// Lee una pestaña con un solo getValues y la devuelve como filas { encabezado: valor }, por nombre de columna.
+// CA15: una DB - … que el esquema no define (o que falta en el libro) se omite, salvo DB - Reg. Investigador;
+// de las DB - … solo la columna técnica ID es obligatoria (las de negocio ausentes se leen vacías);
+// las SYS - … exigen todas sus columnas.
+function leerFilasInstancia_(libro, def, nombre) {
+  var opcional = /^DB - /.test(nombre) && nombre !== 'DB - Reg. Investigador';
+  if (!def && opcional) return [];
+  if (!def) throw new Error('ESTRUCTURA: el esquema no define la pestaña ' + nombre + '.');
+  var hoja = libro.getSheetByName(nombre);
+  if (!hoja) {
+    if (opcional) return [];
+    throw new Error('ESTRUCTURA: falta la pestaña ' + nombre + '.');
   }
-  return valores.filter(function(fila) { return fila.some(function(c) { return c !== '' && c != null; }); }).map(function(fila) {
-    var objeto = {};
-    def.columnas.forEach(function(columna, i) { objeto[columna] = fila[i]; });
-    return objeto;
-  });
+  var requeridas = /^DB - /.test(nombre) ? ['ID'] : def.columnas;
+  if (!encabezadosCoinciden_(hoja, requeridas)) throw new Error('ESTRUCTURA: los encabezados de ' + nombre + ' no coinciden con el esquema.');
+  try { return leerTablaInstancia_(hoja, def.columnas).filas; }
+  catch (e) { throw new Error('REPOSITORIO: no se pudo leer ' + nombre + '.', { cause: e }); }
 }
 
 function contribucionReporte_(def, fila, id, origen) {
@@ -100,8 +99,8 @@ function leerInvestigadoresInstancia_(abierta) {
   try { libro = SpreadsheetApp.openById(abierta.ids.bd); }
   catch (e) { olvidarInstancia_(abierta.id); throw new Error('REPOSITORIO: no se pudo abrir la base de datos de la instancia.', { cause: e }); }
   var defs = {};
-  pestanasRequeridasInstancia_().bd.forEach(function(d) { defs[d.nombre] = d; });
-  function leer(nombre) { return leerFilasInstancia_(libro, defs[nombre]); }
+  pestanasCicloInstancia_(expandirEsquema_(esquemaInstancia_(abierta))).bd.forEach(function(d) { defs[d.nombre] = d; });
+  function leer(nombre) { return leerFilasInstancia_(libro, defs[nombre], nombre); }
 
   var personas = {};
   leer('SYS - Personas').forEach(function(f) { personas[textoReporte_(f['ID investigador Empiria'])] = textoReporte_(f['Nombre de presentación']); });

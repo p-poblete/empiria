@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash, randomUUID } = require('node:crypto');
 const { servidorDemo } = require('./soporte.cjs');
-const esquema = require('../docs/esquema-sheets.json');
+const esquema = JSON.parse(JSON.stringify(servidorDemo().esquemaPredeterminadoExpandido_()));
 
 function hoja(nombre, datos) {
   return {
@@ -34,9 +34,9 @@ function entorno() {
   filas[1][3] = 'Título de prueba';
   const copiaHojas = {
     'R - Journal': hoja('R - Journal', filas),
-    'R - Participantes': hoja('R - Participantes', [esquema.registroAuxiliar.find(s => s.title === 'R - Participantes').columns])
+    'R - Participantes': hoja('R - Participantes', [esquema.auxiliares.find(s => s.title === 'R - Participantes').columns])
   };
-  const bdHojas = Object.fromEntries(esquema.baseAuxiliar.map(s => [s.title, hoja(s.title, [[...s.columns]])]));
+  const bdHojas = Object.fromEntries(esquema.tablasSistema.map(s => [s.title, hoja(s.title, [[...s.columns]])]));
   const core = seccion.columnas.slice(3, -3);
   bdHojas['DB - Journal'] = hoja('DB - Journal', [['ID', 'Fecha registro', 'Fuente', ...core, 'ID investigador (registrante)', 'Ciclo académico', 'ID tarea / Classroom', 'ID entrega', 'Fecha y hora de guardado', 'Fecha última actualización', 'Estado de validación']]);
   const bd = { getSheetByName: n => bdHojas[n] };
@@ -47,8 +47,8 @@ function entorno() {
     Utilities: { getUuid: randomUUID, DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (_, t) => createHash('sha256').update(t).digest(), base64EncodeWebSafe: b => b.toString('base64url') },
     LockService: { getScriptLock: () => ({ waitLock() { assert.equal(bloqueado, false); bloqueado = true; }, releaseLock() { bloqueado = false; } }) }
   } });
-  s.contextoEntregaRegistro_ = () => ({ bd, idClase: 'clase', idTarea: 'tarea', idEntrega: 'entrega', idArchivo: 'copia', idPersona: 'persona', ciclo: 'Ciclo 2026-II', seleccion: ['R - Journal'] });
-  s.configuracionRegistro_ = () => ({ bd: 'bd', plantilla: 'maestra', correo: 'docente@example.test' });
+  s.contextoEntregaRegistro_ = () => ({ bd, idClase: 'clase', idTarea: 'tarea', idEntrega: 'entrega', idArchivo: 'copia', idPersona: 'persona', ciclo: 'Ciclo 2026-II', seleccion: ['R - Journal'], esquema });
+  s.configuracionRegistro_ = () => ({ bd: 'bd', plantilla: 'maestra', correo: 'docente@example.test', esquema });
   return { s, bdHojas, copiaHojas, bloqueado: () => bloqueado };
 }
 
@@ -184,8 +184,23 @@ test('la lectura rechaza fórmulas y columnas añadidas en la copia', () => {
     rango.getFormulas = () => [[''], ['=IMPORTXML("x")']];
     return rango;
   };
-  assert.throws(() => e.s.leerCapturaRegistro_(libro, ['R - Journal']), /FORMULA_EN_CAPTURA/);
+  assert.throws(() => e.s.leerCapturaRegistro_(libro, ['R - Journal'], esquema), /FORMULA_EN_CAPTURA/);
   hoja.getRange = original;
   hoja.datos[0].push('columna inesperada');
-  assert.throws(() => e.s.leerCapturaRegistro_(libro, ['R - Journal']), /COLUMNAS_AÑADIDAS/);
+  assert.throws(() => e.s.leerCapturaRegistro_(libro, ['R - Journal'], esquema), /COLUMNAS_AÑADIDAS/);
+});
+
+test('CA17: tras quitar una columna del medio de DB - Journal, la escritura cae bajo su encabezado', () => {
+  const e = entorno();
+  const bd = e.bdHojas['DB - Journal'].datos;
+  const quitada = bd[0].indexOf('ID investigador (registrante)') - 1; // última columna de negocio
+  const nombreQuitado = bd[0][quitada];
+  bd.forEach(fila => fila.splice(quitada, 1));
+  assert.equal(e.s.recolectarEntregaRegistro_().creados, 1);
+  const encabezados = bd[0], fila = bd[1];
+  assert.equal(encabezados.includes(nombreQuitado), false);
+  assert.equal(fila.length, encabezados.length);
+  assert.ok(fila[encabezados.indexOf('ID')].startsWith('BD-'));
+  assert.equal(fila[encabezados.indexOf('Ciclo académico')], 'Ciclo 2026-II');
+  assert.equal(fila[encabezados.indexOf(esquema.captura.find(c => c.hoja === 'R - Journal').columnas[3])], 'Título de prueba');
 });

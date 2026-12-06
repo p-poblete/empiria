@@ -18,6 +18,8 @@ function crearDrive(opciones = {}) {
       getAccess: () => estado.acceso,
       getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
       createFolder(nombre) { estado.carpetasCreadas++; return crearCarpeta(nombre, datos.id); },
+      // Archivos de texto (esquema.json): contenido en memoria.
+      createFile(nombre, contenido, mime) { const a = crearArchivo(nombre, mime || 'text/plain', datos.id); archivos.get(a.getId()).contenido = String(contenido); return a; },
       getFoldersByName: nombre => iterador([...carpetas.values()].filter(f => f.padre === datos.id && f.nombre === nombre && !f.papelera).map(f => f.api)),
       getFilesByName: nombre => iterador([...archivos.values()].filter(a => a.padre === datos.id && a.nombre === nombre && !a.papelera).map(a => a.api)),
       getFilesByType: mime => iterador([...archivos.values()].filter(a => a.padre === datos.id && a.mime === mime && !a.papelera).map(a => a.api))
@@ -36,6 +38,8 @@ function crearDrive(opciones = {}) {
       getId: () => datos.id, getName: () => datos.nombre, isTrashed: () => !!datos.papelera, getMimeType: () => datos.mime, getDateCreated: () => datos.creado, getDescription: () => datos.descripcion, setDescription(d) { datos.descripcion = d; }, getUrl: () => urlArchivo(datos.id),
       getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
       moveTo(carpeta) { datos.padre = carpeta.getId(); return datos.api; },
+      getBlob: () => ({ getDataAsString: () => { if (datos.contenido == null) throw new Error('Sin contenido de texto'); return datos.contenido; } }),
+      setContent(texto) { datos.contenido = String(texto); return datos.api; },
       setTrashed(v) { datos.papelera = v; }
     };
     archivos.set(datos.id, datos);
@@ -45,7 +49,7 @@ function crearDrive(opciones = {}) {
 
   function crearHoja(libro, nombre) {
     const celdas = new Map();
-    const h = { nombre, oculta: false, maxFilas: 1000, maxColumnas: 26, ocultas: [], formatos: [], validaciones: [], celdas };
+    const h = { nombre, oculta: false, maxFilas: 1000, maxColumnas: 26, ocultas: [], formatos: [], formatosColumna: [], validaciones: [], celdas };
     h.api = {
       getName: () => h.nombre, getMaxRows: () => h.maxFilas, getMaxColumns: () => h.maxColumnas,
       insertColumnsAfter(_, n) { h.maxColumnas += n; },
@@ -59,8 +63,8 @@ function crearDrive(opciones = {}) {
           getValues: () => Array.from({ length: nf }, (_, i) => Array.from({ length: nc }, (_, j) => celdas.has(`${f + i},${c + j}`) ? celdas.get(`${f + i},${c + j}`) : '')),
           setValues(m) { estado.escrituras++; h.libro.escrituras++; m.forEach((fila, i) => fila.forEach((v, j) => celdas.set(`${f + i},${c + j}`, v))); return r; },
           setValue(v) { return r.setValues([[v]]); },
-          setNumberFormat(x) { h.formatos.push(x); return r; }, setFontWeight() { return r; },
-          setDataValidation(v) { h.validaciones.push(v); return r; }
+          setNumberFormat(x) { h.formatos.push(x); h.formatosColumna.push([c, x]); return r; }, setFontWeight() { return r; },
+          setDataValidation(v) { v.columna = c; h.validaciones.push(v); return r; }
         };
         return r;
       }
@@ -93,7 +97,7 @@ function crearDrive(opciones = {}) {
   const SpreadsheetApp = {
     create: nombre => crearLibro(nombre).api,
     openById(id) { if (!libros.has(id)) throw new Error('No encontrado'); return libros.get(id).api; },
-    newDataValidation: () => { const v = { lista: null }; const b = { requireValueInList(l) { v.lista = l; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
+    newDataValidation: () => { const v = { lista: null, tipo: null }; const b = { requireValueInList(l) { v.lista = l; v.tipo = 'lista'; return b; }, requireDate() { v.tipo = 'fecha'; return b; }, requireNumber() { v.tipo = 'numero'; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
   };
   return {
     DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, Session: { getEffectiveUser: () => ({ getEmail: () => 'u@example.com' }), getActiveUser: () => ({ getEmail: () => 'u@example.com' }) },
@@ -110,7 +114,10 @@ function crearDrive(opciones = {}) {
       Object.assign(archivos.get(l.id), { padre: idCarpeta, creado: new Date(creado) });
       return l;
     },
-    carpetaNueva: (nombre, id) => crearCarpeta(nombre, raiz.getId(), id).getId()
+    carpetaNueva: (nombre, id) => crearCarpeta(nombre, raiz.getId(), id).getId(),
+    // Subcarpeta por nombre (p. ej. hija(raiz, 'Ciclos')) y archivo de texto por nombre.
+    hija: (idPadre, nombre) => [...carpetas.values()].find(c => c.padre === idPadre && c.nombre === nombre && !c.papelera),
+    archivoPorNombre: (idPadre, nombre) => [...archivos.values()].find(a => a.padre === idPadre && a.nombre === nombre && !a.papelera)
   };
 }
 

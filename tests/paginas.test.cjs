@@ -57,9 +57,9 @@ test('CA7/CA7b: ciclo conocido se respeta; vacío, desconocido o inyectado usa e
   assert.deepEqual(Object.keys(d).sort(), ['ciclo', 'ciclos', 'configuracionInicial', 'instancia', 'urlApp', 'usuario', 'vista']);
 });
 
-test('CA7b: sin catálogo legible, la lista de ciclos contiene solo el vigente', () => {
+test('CA7b: sin SYS - Ciclos legible, la lista de ciclos contiene solo el vigente', () => {
   const { s } = servidorConInstancia();
-  s.leerCatalogosInstancia_ = () => { throw new Error('ESTRUCTURA: prueba'); };
+  s.leerCiclosInstancia_ = () => { throw new Error('ESTRUCTURA: prueba'); };
   const d = datosPagina(s, { vista: 'tareas', ciclo: 'Ciclo 2026-I' });
   assert.deepEqual(d.ciclos, { lista: [{ nombre: 'Ciclo 2026-II', estado: 'ACTIVO' }], vigente: 'Ciclo 2026-II' });
   assert.equal(d.ciclo, 'Ciclo 2026-II');

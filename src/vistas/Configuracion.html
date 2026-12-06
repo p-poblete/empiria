@@ -17,6 +17,12 @@
 <!-- INICIO: view-configuracion -->
         <div id="view-configuracion" class="view-panel fade-in space-y-6">
 
+          <section class="glass-card rounded-2xl p-6 space-y-2" aria-labelledby="titulo-esquema-enlace">
+            <h2 id="titulo-esquema-enlace" class="text-lg font-bold text-slate-900">Esquema de tablas</h2>
+            <p class="text-xs text-slate-600">Las tablas y columnas de captura se editan en la página de configuración de la instancia.</p>
+            <a id="enlace-esquema" :href="datosServidor.urlApp + '?instancia=' + encodeURIComponent(datosServidor.instancia.id) + '&vista=config'" target="_top" class="inline-block text-sm font-semibold text-sky-700 underline">Editar el esquema de tablas</a>
+          </section>
+
           <!-- Parámetros del sistema: leídos en doGet, guardados en CFG - Parámetros -->
           <section class="glass-card rounded-2xl p-6 space-y-4" aria-labelledby="titulo-parametros">
             <div class="flex flex-wrap justify-between items-start gap-3">

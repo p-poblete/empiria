@@ -45,7 +45,7 @@
         this.error = '';
         establecerPanelesReportes(false);
         try {
-          var respuesta = await llamarServidor('obtenerDatosReportes', [{ condicion: condicion }]);
+          var respuesta = await llamarServidorCiclo('obtenerDatosReportes', [{ condicion: condicion }]);
           if (solicitud !== this.solicitud) return;
           if (!respuesta || !Array.isArray(respuesta.investigadores)) throw new Error('ESTRUCTURA: respuesta de reportes inválida.');
           // Catálogos de la instancia para los filtros; si fallan, se usan los datos.
@@ -1211,21 +1211,16 @@
       if (catalogo) valores = unicosReporte(opcionesCatalogoReporte(catalogo, valores).concat(valores));
       llenarSelectReporte('inv-filtro-' + clave, valores, 'Todos');
     });
-    var ciclos = [];
-    investigadoresReporte().forEach(function(inv) {
-      ['publicaciones', 'proyectos', 'eventos', 'entregas'].forEach(function(campo) {
-        (inv[campo] || []).forEach(function(item) { if (item.ciclo) ciclos.push(item.ciclo); });
-      });
-    });
-    ciclos.push(cicloReporte());
-    ciclos = ciclos.concat(Alpine.store('sistema').catalogo('ciclosAcademicos').map(function(c) { return c.descripcion; }));
+    // CA15: solo los ciclos de SYS - Ciclos; elegir otro navega a su URL.
+    var ciclos = [cicloReporte()].concat(Alpine.store('ciclo').lista.map(function(c) { return c.nombre; }));
     llenarSelectReporte('inv-ciclo', unicosReporte(ciclos).sort().reverse());
     asignarValorReporte('inv-ciclo', cicloReporte());
   }
 
   function sincronizarCicloInvestigador() {
-    cicloReporteActual = valorReporte('inv-ciclo');
-    actualizarReportesPorCiclo();
+    // CA15: el ciclo cambia navegando a la URL con el nuevo `ciclo` (como la cabecera), sin filtrar en local.
+    var elegido = valorReporte('inv-ciclo');
+    if (elegido && elegido !== datosServidor.ciclo) window.top.location.href = urlVista(datosServidor.vista, elegido);
   }
 
   function filtrarInvestigadoresReporte() {
@@ -1829,7 +1824,7 @@
     reporte.abriendoConsolidado = true;
     try {
       if (condicionConsolidadoError()) throw new Error('Condición de error de permisos, cuota o conexión.');
-      var url = await llamarServidor('obtenerConsolidadoCiclo', [ciclo]);
+      var url = await llamarServidorCiclo('obtenerConsolidadoCiclo', []);
       if (!urlReporte(url)) throw new Error('El servidor no devolvió una URL válida.');
       CONSOLIDADOS_CICLO[ciclo] = url;
       ventana.location.href = url;

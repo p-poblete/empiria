@@ -41,9 +41,9 @@ npm run subir            # clasp push
 
 ## Instancias
 
-Cada ejecución opera sobre una **instancia**: una carpeta de Drive cuyo ID llega como `?instancia=ID` en la URL de la aplicación. Sin ese parámetro, o con una carpeta inválida o incompleta, `doGet` sirve la vista `Config` («Configuración de Empiria»), que permite crear una instancia nueva, abrir una existente pegando su URL o ID, y generar lo que falte. Una instancia contiene `Empiria_Base_de_Datos` (tablas `DB - …`, `ACT - …`, `SYS - …`, `CFG - Parámetros`, `CFG - Catálogos` y `SYS - Instancia`), `Empiria_Registro` y las subcarpetas `Plantillas` y `Consolidados`.
+Cada ejecución opera sobre una **instancia**: una carpeta de Drive cuyo ID llega como `?instancia=ID` en la URL de la aplicación. Sin ese parámetro, o con una carpeta inválida o incompleta, `doGet` sirve la vista `Config` («Configuración de Empiria»), que permite crear una instancia nueva, abrir una existente pegando su URL o ID, y generar lo que falte. Una instancia (estructura v2) es una **raíz** con `esquema.json` (columnas de negocio editables de las tablas `R - …` y `DB - …`), el libro `Empiria_Instancia` (`CFG - Parámetros`, `CFG - Catálogos`, `SYS - Instancia`, `SYS - Usuarios`, `SYS - Ciclos`) y la carpeta `Ciclos/`, con una subcarpeta por ciclo (`Empiria_Base_de_Datos`, `Empiria_Registro`, `Plantillas/`, `Consolidados/`). Config crea la raíz, abre el primer ciclo y edita el esquema (`?instancia=ID&vista=config`): «Guardar y aplicar» repara el ciclo activo sin borrar datos. Las instancias v1 se marcan como antiguas: se crea una raíz nueva.
 
-Todos los endpoints de la app reciben el ID de la instancia como primer argumento (`llamarServidor` lo antepone) y la revalidan en el servidor. Parámetros y catálogos se leen y guardan en la instancia; Plantillas enlaza su subcarpeta y los consolidados se crean en `Consolidados`. El despliegue previsto es *Ejecutar como: usuario que accede*, con los ámbitos `drive` y `spreadsheets`: cada usuario autoriza el acceso a su Drive y solo abre las carpetas a las que tiene acceso. Con acceso de lector, la app funciona, pero guardar un parámetro o crear un consolidado responde `PERMISO: solo lectura`. Diseño completo en la [especificación](docs/spec.md).
+Todos los endpoints de la app reciben el ID de la instancia como primer argumento (`llamarServidor` lo antepone) y la revalidan en el servidor; los de datos de ciclo reciben además el ciclo (`llamarServidorCiclo`). Parámetros y catálogos se leen y guardan en la instancia; Plantillas enlaza su subcarpeta y los consolidados se crean en `Consolidados`. El despliegue previsto es *Ejecutar como: usuario que accede*, con los ámbitos `drive` y `spreadsheets`: cada usuario autoriza el acceso a su Drive y solo abre las carpetas a las que tiene acceso. Con acceso de lector, la app funciona, pero guardar un parámetro o crear un consolidado responde `PERMISO: solo lectura`. Diseño en la [especificación de instancias](docs/spec.md) y la de [instancia por ciclo](docs/spec-instancia-ciclo.md).
 
 **Datos.** Las instancias nuevas se crean sin filas de ejemplo; los datos de prueba viven en `tests/fixtures/` y solo los usan los tests y la vista local. **Reportes** usa el lector real (`obtenerDatosReportes(instancia, …)`, ver [mapeo CU-005](docs/MAPEO_SHEETS_CU005.md)): lee las tablas de la instancia, excluye las bajas aprobadas y, con una BD sin filas, muestra el estado vacío. Ya no se lee `BASE_DATOS_EMPIRIA`.
 
@@ -53,8 +53,8 @@ Todos los endpoints de la app reciben el ID de la instancia como primer argument
 
 1. Copiar `src/` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar `drive` y `spreadsheets`.
 2. Abrir la URL sin parámetros: debe verse Config.
-3. Crear una instancia; abrir el enlace `?instancia=ID`.
-4. Comprobar Reportes (vacío hasta registrar investigadores), Configuración (guardar `CICLO_VIGENTE`), Plantillas y un consolidado.
+3. Crear una instancia, abrir el primer ciclo y abrir el enlace `?instancia=ID`.
+4. Comprobar Reportes (vacío hasta registrar investigadores), Configuración, Plantillas y un consolidado; añadir una columna en el esquema y «Guardar y aplicar».
 5. Borrar una pestaña de la BD, recargar y usar «Generar lo que falta».
 6. Con otra cuenta con acceso de lector, comprobar `PERMISO: solo lectura` al guardar.
 7. Fijar `EMPIRIA_INSTANCIA_EDITOR` y ejecutar `prepararPruebaRegistro_` desde el editor.
@@ -92,7 +92,7 @@ La publicación es una simulación de Classroom; no hay inicio de sesión propio
 
 El [flujo de registro](docs/FLUJO_REGISTRO_CLASSROOM.md) define la distribución de copias individuales, captura, recolección y consulta. Los módulos privados `src/servidor/Registro*.gs` preparan una prueba individual de Classroom y validan/importan datos a Sheets con IDs persistentes y bajas lógicas. Todavía no están conectados a los botones de la demo. La prueba manual en Google confirmó configuración, creación de borrador y diagnóstico de estructura/protecciones; siguen pendientes la edición con cuenta investigadora y la recolección real.
 
-El [contrato de Sheets](docs/esquema-sheets.json) recoge las tablas y encabezados; la [guía de prueba real](docs/PRUEBA_REGISTRO_CLASSROOM.md) explica configuración, permisos y límites. `npm run preparar:registro` genera las funciones de arranque para el editor a partir de `datos/registro-prueba.local.json`, ignorado por Git; para otra instalación usa `datos/registro-prueba.example.json`. Los módulos `Registro*.gs` ya forman parte del proyecto; la instancia de trabajo se fija con la Script Property `EMPIRIA_INSTANCIA_EDITOR`.
+El [esquema predeterminado](esquema/predeterminado.json) (formato v4, solo columnas de negocio) es la fuente única de las tablas de captura y destino; `npm run build:esquema` genera `src/servidor/EsquemaPredeterminado.gs` y un test falla si está desactualizado; la [guía de prueba real](docs/PRUEBA_REGISTRO_CLASSROOM.md) explica configuración, permisos y límites. `npm run preparar:registro` genera las funciones de arranque para el editor a partir de `datos/registro-prueba.local.json`, ignorado por Git; para otra instalación usa `datos/registro-prueba.example.json`. Los módulos `Registro*.gs` ya forman parte del proyecto; la instancia de trabajo se fija con la Script Property `EMPIRIA_INSTANCIA_EDITOR`.
 
 ## Probar sin Apps Script
 

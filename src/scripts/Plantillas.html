@@ -92,7 +92,7 @@
     // Se abre antes del await para que el bloqueador de ventanas emergentes no la impida.
     var ventana = window.open('', '_blank');
     try {
-      var creada = await llamarServidor('crearPlantillaInstancia', [nombre, descripcion]);
+      var creada = await llamarServidorCiclo('crearPlantillaInstancia', [nombre, descripcion]);
       cerrarModalCrearPlantilla();
       if (ventana && creada && /^https:\/\/docs\.google\.com\//.test(creada.urlSheets)) { ventana.opener = null; ventana.location.href = creada.urlSheets; }
       else if (ventana) ventana.close();

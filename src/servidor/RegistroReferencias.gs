@@ -10,11 +10,11 @@ function prepararReferenciasEntregaRegistro_(instancia, idClase, idTarea, idEntr
     vincularArchivoEntregaRegistro_(contexto);
     var origenes = tablaRegistro_(contexto.bd, 'SYS - Orígenes');
     var propios = origenes.filas.filter(function(o) { return coincideOrigenRegistro_(o, contexto) && contexto.seleccion.indexOf(o['Sección origen']) !== -1; });
-    var instantanea = leerCapturaRegistro_(libro, contexto.seleccion);
+    var instantanea = leerCapturaRegistro_(libro, contexto.seleccion, contexto.esquema);
     restaurarIdsPendientesRegistro_(libro, instantanea, propios);
     var conocidos = conocidosRegistro_(contexto.bd, propios);
     Object.keys(instantanea).forEach(function(n) { if (contexto.seleccion.indexOf(n) === -1) instantanea[n].filas = []; });
-    var plan = planificarCapturaRegistro_(instantanea, contexto.seleccion, conocidos);
+    var plan = planificarCapturaRegistro_(instantanea, contexto.seleccion, conocidos, contexto.esquema);
     var etiquetas = [];
     plan.registros.forEach(function(r) {
       if (!r.id) {

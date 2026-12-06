@@ -1,11 +1,14 @@
 // INICIO: Estructura de una instancia (pestañas requeridas y datos semilla)
-// Única fuente de la lista de pestañas: la usan validarInstancia_ y repararInstancia.
+// Única fuente de las pestañas de la raíz y del ciclo: la usan validarInstancia_, repararInstancia y abrirCiclo.
 var COLUMNAS_META_DESTINO_ = ['ID investigador (registrante)', 'Ciclo académico', 'ID tarea / Classroom', 'ID entrega', 'Fecha y hora de guardado', 'Fecha última actualización', 'Fuente', 'Estado de validación', 'ID origen'];
 var COLUMNAS_SYS_INSTANCIA_ = ['Clave', 'Valor'];
 var COLUMNAS_SYS_TAREAS_ = ['ID operación', 'ID tarea', 'Ciclo', 'ID clase Classroom', 'Título', 'Descripción', 'ID plantilla', 'Hoja inicial', 'Hoja final', 'Fecha límite', 'Estado', 'Fecha registro', 'Simulación'];
 var COLUMNAS_CFG_PARAMETROS_ = ['Código', 'Valor', 'Tipo', 'Grupo', 'Caso de uso', 'Descripción', 'Editable'];
 var COLUMNAS_CFG_CATALOGOS_ = ['Catálogo', 'ID', 'Descripción', 'Extra (JSON)'];
-var CLAVES_SYS_INSTANCIA_ = ['VERSION_ESTRUCTURA', 'ID_CARPETA', 'ID_REGISTRO', 'ID_CARPETA_PLANTILLAS', 'ID_CARPETA_CONSOLIDADOS', 'FECHA_CREACION'];
+var COLUMNAS_SYS_USUARIOS_ = ['Correo', 'Rol', 'Nombre', 'Activo'];
+var COLUMNAS_SYS_CICLOS_ = ['ID ciclo', 'Nombre', 'Estado', 'Fecha inicio', 'Fecha fin', 'ID carpeta', 'ID base de datos', 'ID registro', 'ID carpeta plantillas', 'ID carpeta consolidados', 'Versión esquema', 'Fecha apertura'];
+var CLAVES_SYS_INSTANCIA_ = ['VERSION_ESTRUCTURA', 'ID_CARPETA', 'ID_ESQUEMA', 'ID_CARPETA_CICLOS', 'FECHA_CREACION'];
+var CLAVES_SYS_CICLO_ = ['ID_CARPETA_INSTANCIA', 'ID_CICLO', 'VERSION_ESQUEMA'];
 var HOJAS_CON_ACTIVIDADES_ = ['R - Proyectos internos', 'R - Semilleros', 'R - Grupo Investigación'];
 
 // Encabezados de una tabla de destino (DB - … o ACT - …) que superan el preflight
@@ -15,48 +18,73 @@ function encabezadosDestinoInstancia_(clave, columnasContrato, desdeNegocio, has
   return [clave].concat(columnasContrato.slice(desdeNegocio, hastaNegocio), COLUMNAS_META_DESTINO_);
 }
 
+// Libro Empiria_Instancia de la raíz (CA7). SYS - Usuarios se siembra solo al crear la raíz.
+function pestanasRaizInstancia_() {
+  return [
+    { nombre: 'CFG - Parámetros', columnas: COLUMNAS_CFG_PARAMETROS_, texto: true },
+    { nombre: 'CFG - Catálogos', columnas: COLUMNAS_CFG_CATALOGOS_, filas: filasCatalogosInstancia_(), texto: true },
+    { nombre: 'SYS - Instancia', columnas: COLUMNAS_SYS_INSTANCIA_, oculta: true, texto: true },
+    { nombre: 'SYS - Usuarios', columnas: COLUMNAS_SYS_USUARIOS_, oculta: true, texto: true },
+    { nombre: 'SYS - Ciclos', columnas: COLUMNAS_SYS_CICLOS_, oculta: true, texto: true }
+  ];
+}
+
+// Libros de un ciclo (CA8). `esquema` es el esquema expandido (expandirEsquema_; por defecto el
+// predeterminado) y `descripciones`, { idCatalogo: [descripciones] } de CFG - Catálogos (CA6).
 // Devuelve { bd: [...], registro: [...] }. Cada elemento:
-// { nombre, columnas, filas?, enums?, oculta?, texto?, ocultarColumnas? }
-function pestanasRequeridasInstancia_() {
+// { nombre, columnas, filas?, enums?, oculta?, texto?, exacta?, ocultarColumnas?, atributos?, catalogos? }
+function pestanasCicloInstancia_(esquema, descripciones) {
+  esquema = esquema || esquemaPredeterminadoExpandido_();
   var bd = [], registro = [];
-  ESQUEMA_REGISTRO.captura.forEach(function(s) {
+  esquema.captura.forEach(function(s) {
     bd.push({ nombre: s.destino, columnas: encabezadosDestinoInstancia_('ID', s.columnas, 3, -3) });
   });
-  var actividades = ESQUEMA_REGISTRO.auxiliares.find(function(a) { return a.title === 'R - Actividades'; });
-  HOJAS_CON_ACTIVIDADES_.forEach(function(nombre) {
+  var actividades = esquema.auxiliares.find(function(a) { return a.title === 'R - Actividades'; });
+  var capturas = esquema.captura.map(function(s) { return s.hoja; });
+  HOJAS_CON_ACTIVIDADES_.filter(function(nombre) { return capturas.indexOf(nombre) !== -1; }).forEach(function(nombre) {
     bd.push({ nombre: nombre.replace(/^R - /, 'ACT - '), columnas: ['ID actividad', 'ID registro'].concat(actividades.columns.slice(3), COLUMNAS_META_DESTINO_) });
   });
-  ESQUEMA_REGISTRO.tablasSistema.forEach(function(t) {
+  esquema.tablasSistema.forEach(function(t) {
     bd.push({ nombre: t.title, columnas: t.columns, filas: t.rows, enums: t.enums });
   });
-  bd.push({ nombre: 'CFG - Parámetros', columnas: COLUMNAS_CFG_PARAMETROS_, filas: filasParametrosInstancia_(), texto: true });
-  bd.push({ nombre: 'CFG - Catálogos', columnas: COLUMNAS_CFG_CATALOGOS_, filas: filasCatalogosInstancia_(), texto: true });
-  bd.push({ nombre: 'SYS - Instancia', columnas: COLUMNAS_SYS_INSTANCIA_, oculta: true, texto: true });
   bd.push({ nombre: 'SYS - Tareas', columnas: COLUMNAS_SYS_TAREAS_, oculta: true, texto: true });
+  bd.push({ nombre: 'SYS - Ciclo', columnas: COLUMNAS_SYS_INSTANCIA_, oculta: true, texto: true });
 
   registro.push({ nombre: 'LEER PRIMERO', columnas: ['Instrucciones'], filas: [
     ['Complete solo las pestañas «R - …» que le hayan asignado, a partir de la segunda fila.'],
     ['No cambie los encabezados ni las columnas ocultas, y no añada columnas.']
   ] });
-  ESQUEMA_REGISTRO.auxiliares.forEach(function(a) {
-    if (a.title === 'SYS - Contexto') registro.push({ nombre: a.title, columnas: a.columns, filas: a.rows, oculta: true });
+  esquema.auxiliares.forEach(function(a) {
+    if (a.title !== 'SYS - Contexto') return;
+    var filas = a.rows.map(function(f) { return f[0] === 'Versión de esquema' ? [f[0], String(esquema.version), f[2]] : f; });
+    registro.push({ nombre: a.title, columnas: a.columns, filas: filas, oculta: true });
   });
-  ESQUEMA_REGISTRO.captura.forEach(function(s) {
-    registro.push({ nombre: s.hoja, columnas: s.columnas, ocultarColumnas: s.hoja === 'R - Base' ? 0 : 3 });
+  esquema.captura.forEach(function(s) {
+    registro.push({ nombre: s.hoja, columnas: s.columnas, exacta: true, ocultarColumnas: s.hoja === 'R - Base' ? 0 : 3, atributos: s.atributos, catalogos: descripciones || {} });
   });
   ['R - Participantes', 'R - Actividades'].forEach(function(nombre) {
-    var a = ESQUEMA_REGISTRO.auxiliares.find(function(x) { return x.title === nombre; });
-    registro.push({ nombre: nombre, columnas: a.columns, enums: a.enums, ocultarColumnas: 1 });
+    var a = esquema.auxiliares.find(function(x) { return x.title === nombre; });
+    registro.push({ nombre: nombre, columnas: a.columns, enums: a.enums, exacta: true, ocultarColumnas: 1 });
   });
   return { bd: bd, registro: registro };
 }
 
-function filasParametrosInstancia_() {
-  return [['CICLO_VIGENTE', '2026-II', 'CICLO', 'Ciclo académico', 'CU-002 y CU-005',
-    'Ciclo académico actual. La aplicación lo selecciona al ingresar; debe coincidir con un ID del catálogo ciclosAcademicos.', 'Sí']];
+// CFG - Catálogos -> { ids: [idCatalogo], descripciones: { idCatalogo: [descripciones] } }.
+// Un catálogo «existe» si tiene al menos una fila (CA4).
+function catalogosHojaInstancia_(hoja) {
+  var r = { ids: [], descripciones: {} };
+  if (!hoja) return r;
+  leerTablaInstancia_(hoja, COLUMNAS_CFG_CATALOGOS_).filas.forEach(function(f) {
+    var catalogo = leerTextoCeldaInstancia_(f['Catálogo']);
+    if (!catalogo) return;
+    if (!r.descripciones[catalogo]) { r.descripciones[catalogo] = []; r.ids.push(catalogo); }
+    r.descripciones[catalogo].push(leerTextoCeldaInstancia_(f['Descripción']));
+  });
+  return r;
 }
 
-// Valores copiados de ServicioCatalogos.java.
+// Catálogos reales de la raíz (CA7). Sin ciclosAcademicos (los ciclos viven en SYS - Ciclos)
+// ni clases de Classroom: clasesClassroom se añade a mano por ciclo.
 function filasCatalogosInstancia_() {
   var filas = [];
   function agregar(catalogo, id, descripcion, extra) { filas.push([catalogo, id, descripcion, extra ? JSON.stringify(extra) : '']); }
@@ -83,13 +111,6 @@ function filasCatalogosInstancia_() {
     ['LIN-16', 'Derechos fundamentales', 'CAR-DER'], ['LIN-17', 'Justicia y transformación digital', 'CAR-DER'], ['LIN-18', 'Salud mental comunitaria', 'CAR-PSI'],
     ['LIN-19', 'Psicología educativa', 'CAR-PSI'], ['LIN-20', 'Comunicación pública de la ciencia', 'CAR-CCO'], ['LIN-21', 'Narrativas digitales', 'CAR-CCO']
   ].forEach(function(l) { agregar('lineasInvestigacion', l[0], l[1], { idCarrera: l[2] }); });
-  [['2026-II', 'Ciclo 2026-II', 'ACTIVO', '2026-08-17', '2026-12-31'], ['2026-I', 'Ciclo 2026-I', 'CERRADO', '2026-03-16', '2026-06-30'],
-    ['2025-II', 'Ciclo 2025-II', 'CERRADO', '2025-08-18', '2025-12-31']
-  ].forEach(function(c) { agregar('ciclosAcademicos', c[0], c[1], { estado: c[2], fechaInicio: c[3], fechaFin: c[4] }); });
-  // CA9: clases de Classroom por ciclo (no es catálogo requerido).
-  agregar('clasesClassroom', 'DEMO-CLS-2026-II', 'Investigadores 2026-II', { ciclo: '2026-II', estudiantes: ['Mariana Quispe', 'Jorge Ríos', 'Valeria Soto'] });
-  agregar('clasesClassroom', 'DEMO-CLS-2026-I', 'Investigadores 2026-I', { ciclo: '2026-I', estudiantes: ['Ana Torres', 'Renzo Paredes'] });
-  agregar('clasesClassroom', 'DEMO-CLS-2025-II', 'Investigadores 2025-II', { ciclo: '2025-II', estudiantes: ['Ana Torres', 'Renzo Paredes'] });
   [['categoriasDocente', [['CAT-PRI', 'Principal'], ['CAT-ASO', 'Asociado'], ['CAT-AUX', 'Auxiliar']]],
     ['dedicaciones', [['DED-DE', 'Dedicación Exclusiva'], ['DED-TC', 'Tiempo Completo'], ['DED-TP', 'Tiempo Parcial']]],
     ['nivelesRenacyt', [['REN-I', 'Nivel I'], ['REN-II', 'Nivel II'], ['REN-III', 'Nivel III'], ['REN-IV', 'Nivel IV'], ['REN-V', 'Nivel V'], ['REN-VI', 'Nivel VI'], ['REN-VII', 'Nivel VII'], ['REN-SC', 'Sin clasificación']]],
@@ -103,15 +124,79 @@ function textoCeldaInstancia_(valor) {
   return typeof valor === 'string' && /^[=+@-]/.test(valor) ? "'" + valor : valor;
 }
 
-// Encabezados de la fila 1 (como mucho n columnas, sin salir de la cuadrícula).
-function encabezadosHojaInstancia_(hoja, n) {
-  var columnas = Math.min(n, hoja.getMaxColumns());
-  return hoja.getRange(1, 1, 1, columnas).getValues()[0].map(String);
+// Encabezados de la fila 1 hasta la última columna con datos.
+function encabezadosHojaInstancia_(hoja) {
+  var n = hoja.getLastColumn();
+  return n < 1 ? [] : hoja.getRange(1, 1, 1, n).getValues()[0].map(String);
 }
 
+// CA10: la pestaña contiene cada columna requerida exactamente una vez, en cualquier orden.
 function encabezadosCoinciden_(hoja, columnas) {
-  var actuales = encabezadosHojaInstancia_(hoja, columnas.length);
+  var actuales = encabezadosHojaInstancia_(hoja);
+  return columnas.every(function(c) { var i = actuales.indexOf(c); return i !== -1 && actuales.lastIndexOf(c) === i; });
+}
+
+// Las R - … de Empiria_Registro se leen por posición: coincidencia exacta y en orden.
+function encabezadosExactos_(hoja, columnas) {
+  var actuales = encabezadosHojaInstancia_(hoja);
   return actuales.length === columnas.length && actuales.every(function(v, i) { return v === columnas[i]; });
+}
+
+// Lee una tabla por nombre de columna, sin depender del orden (CA10). Devuelve
+// { hoja, encabezados, filas: [{ _fila, <columna>: valor }] } sin las filas vacías.
+// Una columna de `columnas` ausente se lee vacía.
+function leerTablaInstancia_(hoja, columnas) {
+  var encabezados = encabezadosHojaInstancia_(hoja);
+  var ultima = hoja.getLastRow();
+  var valores = ultima < 2 || !encabezados.length ? [] : hoja.getRange(2, 1, ultima - 1, encabezados.length).getValues();
+  var filas = [];
+  valores.forEach(function(v, i) {
+    if (!v.some(function(c) { return c !== '' && c != null; })) return;
+    var o = { _fila: i + 2 };
+    columnas.forEach(function(c) { var j = encabezados.indexOf(c); o[c] = j === -1 ? '' : v[j]; });
+    filas.push(o);
+  });
+  return { hoja: hoja, encabezados: encabezados, filas: filas };
+}
+
+// Añade una fila { columna: valor } al final, cada valor bajo su encabezado (texto protegido).
+function escribirFilaTablaInstancia_(tabla, objeto) {
+  var fila = tabla.encabezados.map(function(c) { return textoCeldaInstancia_(objeto[c] == null ? '' : objeto[c]); });
+  var destino = tabla.hoja.getLastRow() + 1;
+  tabla.hoja.getRange(destino, 1, 1, fila.length).setValues([fila]);
+  return destino;
+}
+
+// Escribe `valor` en la columna `columna` de la fila `fila` si es distinto. Devuelve si escribió.
+function escribirCeldaTablaInstancia_(tabla, fila, columna, valor) {
+  var j = tabla.encabezados.indexOf(columna);
+  if (j === -1) return false;
+  var celda = tabla.hoja.getRange(fila, j + 1);
+  if (String(celda.getValues()[0][0]) === String(valor)) return false;
+  celda.setNumberFormat('@').setValue(textoCeldaInstancia_(valor));
+  return true;
+}
+
+// Pares Clave/Valor de una pestaña SYS - Instancia o SYS - Ciclo.
+function leerClaveValorInstancia_(hoja) {
+  var datos = {};
+  leerTablaInstancia_(hoja, COLUMNAS_SYS_INSTANCIA_).filas.forEach(function(f) {
+    if (f.Clave !== '') datos[String(f.Clave)] = leerTextoCeldaInstancia_(f.Valor);
+  });
+  return datos;
+}
+
+// Añade las claves ausentes y actualiza las que cambian. Las de `fijas` solo se escriben si están vacías.
+function sincronizarClaveValorInstancia_(hoja, claves, deseados, fijas) {
+  if (!hoja || !encabezadosCoinciden_(hoja, COLUMNAS_SYS_INSTANCIA_)) return;
+  var tabla = leerTablaInstancia_(hoja, COLUMNAS_SYS_INSTANCIA_);
+  claves.forEach(function(clave) {
+    var deseado = String(deseados[clave] == null ? '' : deseados[clave]);
+    var fila = tabla.filas.find(function(f) { return String(f.Clave) === clave; });
+    if (!fila) { escribirFilaTablaInstancia_(tabla, { Clave: clave, Valor: deseado }); return; }
+    var actual = leerTextoCeldaInstancia_(fila.Valor);
+    if (deseado && actual !== deseado && (!actual || fijas.indexOf(clave) === -1)) escribirCeldaTablaInstancia_(tabla, fila._fila, 'Valor', deseado);
+  });
 }
 
 // Crea una pestaña con su encabezado y datos semilla en una sola escritura.
@@ -131,33 +216,106 @@ function crearPestanaInstancia_(libro, def) {
     hoja.getRange(2, indice + 1, hoja.getMaxRows() - 1, 1).setDataValidation(regla);
   });
   if (def.ocultarColumnas) hoja.hideColumns(1, def.ocultarColumnas);
+  if (def.atributos) aplicarAtributosColumnasInstancia_(hoja, def);
   if (def.oculta) hoja.hideSheet();
   return hoja;
 }
 
-// Crea solo las pestañas ausentes. Una pestaña existente (válida o con encabezados
-// distintos) no se toca. Devuelve los nombres creados.
+// CA6: oculta, catálogo, fecha, número y texto plano de las columnas de negocio de una R - …
+// (`obligatoria` solo se guarda en el esquema; la aplicará la recolección).
+function aplicarAtributosColumnasInstancia_(hoja, def) {
+  var filas = hoja.getMaxRows() - 1;
+  def.atributos.forEach(function(a, i) {
+    if (!a || filas < 1) return;
+    var rango = hoja.getRange(2, i + 1, filas, 1);
+    var regla = null;
+    if (a.catalogo) regla = SpreadsheetApp.newDataValidation().requireValueInList((def.catalogos || {})[a.catalogo] || [], true).setAllowInvalid(false).build();
+    else if (a.tipo === 'fecha') regla = SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(false).build();
+    else if (a.tipo === 'numero') regla = SpreadsheetApp.newDataValidation().requireNumber().setAllowInvalid(false).build();
+    else rango.setNumberFormat('@');
+    if (regla) rango.setDataValidation(regla);
+    if (a.oculta) hoja.hideColumns(i + 1, 1);
+  });
+}
+
+// Solo el libro recién creado conserva la hoja vacía predeterminada: se borra.
+function borrarHojaInicialInstancia_(libro, inicial, defs) {
+  if (inicial && libro.getSheets().length > 1 && inicial.getLastRow() === 0 && !defs.some(function(d) { return d.nombre === inicial.getName(); })) libro.deleteSheet(inicial);
+}
+
+// CA11: crea las pestañas ausentes y añade al final las columnas requeridas que falten,
+// sin borrar, renombrar ni reordenar nada. Devuelve { creadas, columnasAnadidas }.
 function sincronizarPestanasInstancia_(libro, defs) {
-  var creadas = [];
+  var cambios = { creadas: [], columnasAnadidas: [] };
   var inicial = libro.getSheets()[0];
   defs.forEach(function(def) {
-    if (libro.getSheetByName(def.nombre)) return;
+    var hoja = libro.getSheetByName(def.nombre);
+    if (!hoja) { crearPestanaInstancia_(libro, def); cambios.creadas.push(def.nombre); return; }
+    var actuales = encabezadosHojaInstancia_(hoja);
+    var faltan = def.columnas.filter(function(c) { return actuales.indexOf(c) === -1; });
+    if (!faltan.length) return;
+    var desde = actuales.length + 1;
+    if (hoja.getMaxColumns() < actuales.length + faltan.length) hoja.insertColumnsAfter(hoja.getMaxColumns(), actuales.length + faltan.length - hoja.getMaxColumns());
+    if (def.texto) hoja.getRange(1, desde, hoja.getMaxRows(), faltan.length).setNumberFormat('@');
+    hoja.getRange(1, desde, 1, faltan.length).setValues([faltan]);
+    faltan.forEach(function(c) { cambios.columnasAnadidas.push(def.nombre + ': ' + c); });
+  });
+  if (cambios.creadas.length === defs.length) borrarHojaInicialInstancia_(libro, inicial, defs);
+  return cambios;
+}
+
+// CA11: Empiria_Registro es una plantilla sin datos. Se crean las pestañas fijas que falten,
+// se borran las R - … que ya no están en el esquema y se vuelven a crear todas las R - ….
+// Devuelve los nombres de las pestañas que no existían.
+function regenerarRegistroInstancia_(libro, defs, version) {
+  var nombres = defs.map(function(d) { return d.nombre; });
+  var inicial = libro.getSheets()[0];
+  var creadas = [];
+  defs.forEach(function(def) {
+    if (def.exacta || libro.getSheetByName(def.nombre)) return;
     crearPestanaInstancia_(libro, def);
     creadas.push(def.nombre);
   });
-  // Solo el libro recién creado conserva la hoja vacía predeterminada.
-  if (creadas.length === defs.length && inicial && inicial.getLastRow() === 0 && !defs.some(function(d) { return d.nombre === inicial.getName(); })) libro.deleteSheet(inicial);
+  libro.getSheets().forEach(function(h) {
+    if (/^R - /.test(h.getName()) && nombres.indexOf(h.getName()) === -1) libro.deleteSheet(h);
+  });
+  defs.forEach(function(def) {
+    if (!def.exacta) return;
+    var hoja = libro.getSheetByName(def.nombre);
+    if (hoja) libro.deleteSheet(hoja); else creadas.push(def.nombre);
+    crearPestanaInstancia_(libro, def);
+  });
+  var contexto = libro.getSheetByName('SYS - Contexto');
+  if (contexto) {
+    var tabla = leerTablaInstancia_(contexto, ['Campo', 'Valor']);
+    var fila = tabla.filas.find(function(f) { return f.Campo === 'Versión de esquema'; });
+    if (fila) escribirCeldaTablaInstancia_(tabla, fila._fila, 'Valor', String(version));
+  }
+  borrarHojaInicialInstancia_(libro, inicial, defs);
   return creadas;
 }
 
-// Informa pestañas ausentes e inválidas; devuelve las hojas encontradas por nombre.
-function revisarPestanasInstancia_(libro, defs, etiqueta, faltantes, invalidos) {
+// Revisa las pestañas de un libro. Columnas ausentes -> faltantes (se reparan); repetidas -> invalidos;
+// columnas de más -> avisos (huérfanas). Con `exacta`, cualquier diferencia es reparable (CA10).
+// Devuelve las hojas encontradas por nombre.
+function revisarPestanasInstancia_(libro, defs, etiqueta, faltantes, invalidos, avisos) {
   var hojas = {};
   defs.forEach(function(def) {
     var hoja = libro.getSheetByName(def.nombre);
-    if (!hoja) { faltantes.push('Pestaña ' + def.nombre + ' (' + etiqueta + ')'); return; }
+    var donde = 'Pestaña ' + def.nombre + ' (' + etiqueta + ')';
+    if (!hoja) { faltantes.push(donde); return; }
     hojas[def.nombre] = hoja;
-    if (!encabezadosCoinciden_(hoja, def.columnas)) invalidos.push('Pestaña ' + def.nombre + ' (' + etiqueta + '): los encabezados no coinciden con el esquema; corrígelos a mano');
+    if (def.exacta) {
+      if (!encabezadosExactos_(hoja, def.columnas)) faltantes.push(donde + ': los encabezados no coinciden con el esquema');
+      return;
+    }
+    var actuales = encabezadosHojaInstancia_(hoja);
+    def.columnas.forEach(function(c) {
+      var i = actuales.indexOf(c);
+      if (i === -1) faltantes.push(donde + ': falta la columna «' + c + '»');
+      else if (actuales.lastIndexOf(c) !== i) invalidos.push(donde + ': la columna «' + c + '» está repetida; corrígela a mano');
+    });
+    actuales.forEach(function(c) { if (c && def.columnas.indexOf(c) === -1) avisos.push(donde + ': columna huérfana «' + c + '»'); });
   });
   return hojas;
 }

@@ -17,20 +17,18 @@ function archivosPlantillas_(abierta) {
   return listaIterador_(carpetaInstancia_(abierta, 'plantillas').getFilesByType(MimeType.GOOGLE_SHEETS)).filter(function(a) { return !a.isTrashed(); });
 }
 
-// SYS - Tareas como filas { fila: n.º de fila en la hoja, columna: texto }, sin las filas vacías.
+// SYS - Tareas del ciclo como filas { fila: n.º de fila en la hoja, columna: texto }, por nombre
+// de columna y sin las filas vacías.
 function leerTareasInstancia_(abierta) {
   var hoja = libroInstancia_(abierta, 'bd').getSheetByName('SYS - Tareas');
   if (!hoja || !encabezadosCoinciden_(hoja, COLUMNAS_SYS_TAREAS_)) throw new Error('ESTRUCTURA: la pestaña SYS - Tareas falta o sus encabezados no coinciden.');
-  var ultima = hoja.getLastRow();
-  var valores = ultima < 2 ? [] : hoja.getRange(2, 1, ultima - 1, COLUMNAS_SYS_TAREAS_.length).getValues();
-  var filas = [];
-  valores.forEach(function(v, i) {
-    if (!v.some(function(c) { return c !== '' && c != null; })) return;
-    var o = { fila: i + 2 };
-    COLUMNAS_SYS_TAREAS_.forEach(function(c, j) { o[c] = leerTextoCeldaInstancia_(v[j]); });
-    filas.push(o);
+  var tabla = leerTablaInstancia_(hoja, COLUMNAS_SYS_TAREAS_);
+  var filas = tabla.filas.map(function(f) {
+    var o = { fila: f._fila };
+    COLUMNAS_SYS_TAREAS_.forEach(function(c) { o[c] = leerTextoCeldaInstancia_(f[c]); });
+    return o;
   });
-  return { hoja: hoja, filas: filas };
+  return { hoja: hoja, tabla: tabla, filas: filas };
 }
 
 // CA2: la plantilla queda asociada al ciclo de su fila Completado más antigua por Fecha registro.
@@ -44,8 +42,8 @@ function usoPlantillasTareas_(filas) {
   return uso;
 }
 
-function obtenerPlantillasTarea(instancia) {
-  var abierta = abrirInstancia_(instancia);
+function obtenerPlantillasTarea(instancia, ciclo) {
+  var abierta = abrirInstanciaCiclo_(instancia, ciclo);
   var uso = usoPlantillasTareas_(leerTareasInstancia_(abierta).filas);
   var archivos = archivosPlantillas_(abierta);
   if (archivos.length > MAX_PLANTILLAS_) throw new Error('VALIDACION: hay más de ' + MAX_PLANTILLAS_ + ' plantillas; mueva las que no use fuera de la carpeta Plantillas.');
@@ -59,8 +57,8 @@ function obtenerPlantillasTarea(instancia) {
   return { plantillas: plantillas, omitidas: omitidas };
 }
 
-function crearPlantillaInstancia(instancia, nombre, descripcion) {
-  var abierta = abrirInstancia_(instancia, true);
+function crearPlantillaInstancia(instancia, ciclo, nombre, descripcion) {
+  var abierta = abrirInstanciaCiclo_(instancia, ciclo, true);
   nombre = String(nombre == null ? '' : nombre).trim();
   descripcion = String(descripcion == null ? '' : descripcion).trim();
   if (!nombre) throw new Error('VALIDACION: el nombre es obligatorio.');
@@ -103,31 +101,23 @@ function validarOperacionDemo_(id) {
   if (!/^[a-zA-Z0-9-]{10,100}$/.test(id || '')) throw new Error('Identificador de operación inválido.');
 }
 
-// Ciclo activo de la instancia: CICLO_VIGENTE y su fecha de fin en el catálogo ciclosAcademicos.
+// Ciclo activo de la instancia (SYS - Ciclos), con su fecha de fin y su clase de clasesClassroom.
 function cicloActivoInstancia_(abierta) {
-  var vigente = leerParametrosInstancia_(abierta).parametros.find(function(p) { return p.codigo === 'CICLO_VIGENTE'; });
-  var catalogos = leerCatalogosInstancia_(abierta);
-  var ciclo = vigente && catalogos.ciclosAcademicos.find(function(c) { return c.id === vigente.valor; });
-  if (!ciclo || !/^\d{4}-\d{2}-\d{2}$/.test(ciclo.fechaFin || '')) throw new Error('ESTRUCTURA: CICLO_VIGENTE no coincide con un ciclo del catálogo con fechaFin.');
-  var clase = (catalogos.clasesClassroom || []).find(function(c) { return c.ciclo === ciclo.id; });
-  return { nombre: 'Ciclo ' + ciclo.id, fechaFin: ciclo.fechaFin, idClase: clase ? clase.id : '' };
+  var ciclo = abierta.ciclo;
+  if (ciclo.estado !== 'ACTIVO') throw new Error('PERMISO: el ciclo ' + ciclo.id + ' no está activo');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ciclo.fechaFin || '')) throw new Error('ESTRUCTURA: el ciclo activo de SYS - Ciclos no tiene Fecha fin.');
+  var clase = (leerCatalogosInstancia_(abierta).clasesClassroom || []).find(function(c) { return c.ciclo === ciclo.id; });
+  return { nombre: ciclo.nombre, fechaFin: ciclo.fechaFin, idClase: clase ? clase.id : '' };
 }
 
-// Ciclos del catálogo ciclosAcademicos; el de CICLO_VIGENTE es el ACTIVO. La usan obtenerContextoTareas y doGet.
-function ciclosInstancia_(catalogos, vigente) {
-  return catalogos.ciclosAcademicos.map(function(c) {
-    return { nombre: 'Ciclo ' + c.id, estado: vigente === c.id ? 'ACTIVO' : 'CERRADO', fechaFin: c.fechaFin || null };
-  });
-}
-
-// CA10: ciclos, clases y tareas de la instancia para Tareas.
-function obtenerContextoTareas(instancia) {
-  var abierta = abrirInstancia_(instancia);
+// CA10: ciclos (SYS - Ciclos), clases y tareas de la instancia para Tareas.
+function obtenerContextoTareas(instancia, ciclo) {
+  var abierta = abrirInstanciaCiclo_(instancia, ciclo);
   var catalogos = leerCatalogosInstancia_(abierta);
-  var vigente = leerParametrosInstancia_(abierta).parametros.find(function(p) { return p.codigo === 'CICLO_VIGENTE'; });
-  var ciclos = ciclosInstancia_(catalogos, vigente && vigente.valor);
+  var filasCiclos = leerCiclosInstancia_(abierta);
+  var ciclos = filasCiclos.map(function(c) { return { nombre: c.nombre, estado: c.estado, fechaFin: c.fechaFin || null }; });
   var ids = {};
-  catalogos.ciclosAcademicos.forEach(function(c) { ids[c.id] = true; });
+  filasCiclos.forEach(function(c) { ids[c.id] = true; });
   var clases = {};
   (catalogos.clasesClassroom || []).forEach(function(c) {
     var donde = ' en CFG - Catálogos, fila ' + c.fila + '.';
@@ -141,8 +131,8 @@ function obtenerContextoTareas(instancia) {
   return { ciclos: ciclos, clases: clases, tareas: tareas };
 }
 
-function publicarActividadDemo(instancia, datos, opciones) {
-  var abierta = abrirInstancia_(instancia, true);
+function publicarActividadDemo(instancia, ciclo, datos, opciones) {
+  var abierta = abrirInstanciaCiclo_(instancia, ciclo, true);
   datos = datos || {};
   opciones = opciones || {};
   validarOperacionDemo_(datos.idOperacion);
@@ -175,24 +165,27 @@ function publicarActividadDemo(instancia, datos, opciones) {
     var errores = { sinPermisos: 'PERMISOS: no tiene el rol de Profesor (403).', cuota: 'CUOTA: peticiones excedidas (429).', sinConexion: 'CONEXION: servicio no disponible.', adjunto: 'ADJUNTO: no se pudo adjuntar la plantilla; se revirtió la tarea parcial.' };
     if (errores[opciones.comportamiento]) throw new Error(errores[opciones.comportamiento]);
     var resultado = { idOperacion: datos.idOperacion, idTarea: 'DEMO-' + Utilities.getUuid(), estado: 'Completado', ciclo: datos.ciclo, titulo: datos.titulo, simulacion: true };
-    escribirFilaTarea_(tareas.hoja, [datos.idOperacion, resultado.idTarea, datos.ciclo, activo.idClase, datos.titulo, datos.descripcion, plantilla.id, datos.hojaInicial, datos.hojaFinal, entrega.toISOString(), 'Completado', new Date().toISOString(), 'Sí']);
+    escribirFilaTarea_(tareas, [datos.idOperacion, resultado.idTarea, datos.ciclo, activo.idClase, datos.titulo, datos.descripcion, plantilla.id, datos.hojaInicial, datos.hojaFinal, entrega.toISOString(), 'Completado', new Date().toISOString(), 'Sí']);
     return resultado;
   });
 }
 
-function escribirFilaTarea_(hoja, fila) {
-  hoja.getRange(hoja.getLastRow() + 1, 1, 1, fila.length).setValues([fila.map(textoCeldaInstancia_)]);
+// `fila` va en el orden de COLUMNAS_SYS_TAREAS_; se escribe bajo cada encabezado.
+function escribirFilaTarea_(tareas, fila) {
+  var objeto = {};
+  COLUMNAS_SYS_TAREAS_.forEach(function(c, i) { objeto[c] = fila[i]; });
+  escribirFilaTablaInstancia_(tareas.tabla, objeto);
 }
 
-function cancelarActividadDemo(instancia, idOperacion) {
-  var abierta = abrirInstancia_(instancia, true);
+function cancelarActividadDemo(instancia, ciclo, idOperacion) {
+  var abierta = abrirInstanciaCiclo_(instancia, ciclo, true);
   validarOperacionDemo_(idOperacion);
   return conBloqueoTareas_(function() {
     var tareas = leerTareasInstancia_(abierta);
     var existente = tareas.filas.find(function(f) { return f['ID operación'] === idOperacion; });
     // Se registra incluso si la cancelación llegó antes que publicarActividadDemo. Nunca modifica Classroom.
-    if (!existente) escribirFilaTarea_(tareas.hoja, [idOperacion, '', '', '', '', '', '', '', '', '', 'Cancelado', new Date().toISOString(), 'Sí']);
-    else if (existente['Estado'] !== 'Cancelado') tareas.hoja.getRange(existente.fila, COLUMNAS_SYS_TAREAS_.indexOf('Estado') + 1).setValue('Cancelado');
+    if (!existente) escribirFilaTarea_(tareas, [idOperacion, '', '', '', '', '', '', '', '', '', 'Cancelado', new Date().toISOString(), 'Sí']);
+    else if (existente['Estado'] !== 'Cancelado') tareas.hoja.getRange(existente.fila, tareas.tabla.encabezados.indexOf('Estado') + 1).setValue('Cancelado');
     return { idOperacion: idOperacion, estado: 'Cancelado', simulacion: true };
   });
 }

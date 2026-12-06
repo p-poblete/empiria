@@ -42,11 +42,30 @@ function servidorConInstancia(opciones = {}) {
     ...(opciones.servicios || {})
   } });
   s.repararInstancia(ID_INSTANCIA_PRUEBA);
-  // Plantillas heredadas de las pruebas (§7 de la spec): IDs y nombres fijos en Plantillas/.
+  // Fixtures de la raíz: un parámetro editable, una clase de Classroom por ciclo y dos ciclos
+  // CERRADO anteriores (con carpeta propia). Después, el ciclo activo 2026-II.
+  agregarFilasRaiz(drive, 'CFG - Parámetros', [{ 'Código': 'NOMBRE_INSTITUCION', Valor: 'Universidad de prueba', Tipo: 'TEXTO', Grupo: 'Institución', 'Caso de uso': 'CU-005', 'Descripción': 'Nombre de la institución en los reportes.', Editable: 'Sí' }]);
+  agregarFilasRaiz(drive, 'CFG - Catálogos', [
+    ['DEMO-CLS-2026-II', 'Investigadores 2026-II', { ciclo: '2026-II', estudiantes: ['Mariana Quispe', 'Jorge Ríos', 'Valeria Soto'] }],
+    ['DEMO-CLS-2026-I', 'Investigadores 2026-I', { ciclo: '2026-I', estudiantes: ['Ana Torres', 'Renzo Paredes'] }],
+    ['DEMO-CLS-2025-II', 'Investigadores 2025-II', { ciclo: '2025-II', estudiantes: ['Ana Torres', 'Renzo Paredes'] }]
+  ].map(([id, descripcion, extra]) => ({ 'Catálogo': 'clasesClassroom', ID: id, 'Descripción': descripcion, 'Extra (JSON)': JSON.stringify(extra) })));
+  // Los ciclos anteriores se abren con sus carpetas y se cierran a mano (cerrar ciclos es de la fase 4).
+  [['2025-II', '2025-08-18', '2025-12-31'], ['2026-I', '2026-03-16', '2026-06-30']].forEach(([id, inicio, fin]) => {
+    s.abrirCiclo(ID_INSTANCIA_PRUEBA, { id, fechaInicio: inicio, fechaFin: fin });
+    const hoja = libroRaiz(drive).api.getSheetByName('SYS - Ciclos');
+    const columnas = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
+    const fila = hoja.getRange(2, 1, hoja.getLastRow() - 1, 1).getValues().findIndex(f => f[0] === id) + 2;
+    hoja.getRange(fila, columnas.indexOf('Estado') + 1).setValue('CERRADO');
+    s.olvidarInstancia_(ID_INSTANCIA_PRUEBA);
+  });
+  s.abrirCiclo(ID_INSTANCIA_PRUEBA, { id: '2026-II', fechaInicio: '2026-08-17', fechaFin: '2026-12-31' });
+  // Plantillas heredadas de las pruebas (§7 de la spec): IDs y nombres fijos en Plantillas/ del ciclo.
   if (!opciones.sinPlantillas) {
-    const carpeta = [...drive.carpetas.values()].find(c => c.padre === ID_INSTANCIA_PRUEBA && c.nombre === 'Plantillas').id;
-    drive.agregarPlantilla(carpeta, { id: 'P1', nombre: 'Plantilla_Base_Proyectos_v1', hojas: ['Hoja1', 'Hoja2', 'Hoja3', 'Hoja4', 'Hoja5'], creado: '2026-03-15T12:00:00-05:00' });
-    drive.agregarPlantilla(carpeta, { id: 'P2', nombre: 'Plantilla_Informe_Financiero_v2', hojas: ['Hoja1', 'Hoja2', 'Hoja3'], creado: '2026-03-10T12:00:00-05:00' });
+    const carpeta = carpetaCiclo(drive).id;
+    const plantillasCiclo = drive.hija(carpeta, 'Plantillas').id;
+    drive.agregarPlantilla(plantillasCiclo, { id: 'P1', nombre: 'Plantilla_Base_Proyectos_v1', hojas: ['Hoja1', 'Hoja2', 'Hoja3', 'Hoja4', 'Hoja5'], creado: '2026-03-15T12:00:00-05:00' });
+    drive.agregarPlantilla(plantillasCiclo, { id: 'P2', nombre: 'Plantilla_Informe_Financiero_v2', hojas: ['Hoja1', 'Hoja2', 'Hoja3'], creado: '2026-03-10T12:00:00-05:00' });
   }
   // P2 figura en uso desde Ciclo 2026-I (§7 de la spec).
   if (!opciones.sinPlantillas) agregarFilas(drive, 'SYS - Tareas', [{ 'ID operación': 'semilla-p2-0001', 'ID tarea': 'DEMO-semilla-p2', 'Ciclo': 'Ciclo 2026-I', 'Título': 'Informe financiero', 'ID plantilla': 'P2', 'Hoja inicial': 'Hoja1', 'Hoja final': 'Hoja3', 'Estado': 'Completado', 'Fecha registro': '2026-03-12T12:00:00.000Z', 'Simulación': 'Sí' }]);
@@ -95,9 +114,9 @@ function filasFixtures(s) {
 }
 
 function sembrarFixtures(s, drive) {
-  const libro = drive.libroPorNombre(ID_INSTANCIA_PRUEBA, 'Empiria_Base_de_Datos').api;
+  const libro = libroCiclo(drive).api;
   const filas = filasFixtures(s);
-  s.pestanasRequeridasInstancia_().bd.forEach(def => {
+  s.pestanasCicloInstancia_().bd.forEach(def => {
     const datos = filas[def.nombre];
     if (!datos) return;
     const hoja = libro.getSheetByName(def.nombre);
@@ -106,13 +125,33 @@ function sembrarFixtures(s, drive) {
   });
 }
 
-// Añade filas (objetos { encabezado: valor }) a una pestaña de la BD de la instancia de prueba.
-function agregarFilas(drive, nombrePestana, filas, idCarpeta = ID_INSTANCIA_PRUEBA) {
-  const hoja = drive.libroPorNombre(idCarpeta, 'Empiria_Base_de_Datos').api.getSheetByName(nombrePestana);
+// Carpeta Ciclos/<ciclo> y libros del ciclo y de la raíz de una instancia en el doble de Drive.
+function carpetaCiclo(drive, idRaiz = ID_INSTANCIA_PRUEBA, ciclo = '2026-II') {
+  return drive.hija(drive.hija(idRaiz, 'Ciclos').id, ciclo);
+}
+function libroCiclo(drive, idRaiz = ID_INSTANCIA_PRUEBA, nombre = 'Empiria_Base_de_Datos', ciclo = '2026-II') {
+  return drive.libroPorNombre(carpetaCiclo(drive, idRaiz, ciclo).id, nombre);
+}
+function libroRaiz(drive, idRaiz = ID_INSTANCIA_PRUEBA) {
+  return drive.libroPorNombre(idRaiz, 'Empiria_Instancia');
+}
+
+function escribirFilas(libro, nombrePestana, filas) {
+  const hoja = libro.api.getSheetByName(nombrePestana);
   const n = hoja.getLastColumn();
   const encabezados = hoja.getRange(1, 1, 1, n).getValues()[0];
   const inicio = hoja.getLastRow() + 1;
   hoja.getRange(inicio, 1, filas.length, n).setValues(filas.map(f => encabezados.map(h => (h in f ? f[h] : ''))));
+}
+
+// Añade filas (objetos { encabezado: valor }) a una pestaña de la BD del ciclo activo de prueba.
+function agregarFilas(drive, nombrePestana, filas, idCarpeta = ID_INSTANCIA_PRUEBA) {
+  escribirFilas(libroCiclo(drive, idCarpeta), nombrePestana, filas);
+}
+
+// Igual, en el libro Empiria_Instancia de la raíz.
+function agregarFilasRaiz(drive, nombrePestana, filas, idCarpeta = ID_INSTANCIA_PRUEBA) {
+  escribirFilas(libroRaiz(drive, idCarpeta), nombrePestana, filas);
 }
 
 // Lee una plantilla HTML por su ruta de Apps Script (relativa a src/, sin extensión).
@@ -142,4 +181,4 @@ function datosPagina(s, opciones = {}) {
   return JSON.parse(JSON.stringify(s.datosPagina_(id, s.validarInstancia_(id), opciones.vista, opciones.ciclo, opciones.urlApp || URL_APP_PRUEBA)));
 }
 
-module.exports = { BASE_DATOS, agregarFilas, servidorDemo, servidorConInstancia, datosPagina, paginaCompuesta, incluir, AHORA, raiz, ID_INSTANCIA_PRUEBA, URL_APP_PRUEBA };
+module.exports = { BASE_DATOS, agregarFilas, agregarFilasRaiz, carpetaCiclo, libroCiclo, libroRaiz, servidorDemo, servidorConInstancia, datosPagina, paginaCompuesta, incluir, AHORA, raiz, ID_INSTANCIA_PRUEBA, URL_APP_PRUEBA };

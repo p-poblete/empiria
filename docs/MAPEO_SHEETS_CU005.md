@@ -2,7 +2,7 @@
 
 Estado: diseño verificado contra encabezados y notas de los libros el 2026-11-05. Vigente: `obtenerDatosReportes(instancia, opciones)` implementa este mapeo sobre las tablas de la instancia (ya no lee `BASE_DATOS_EMPIRIA`), excluye bajas aprobadas (`SYS - Bajas.ID origen` → `SYS - Orígenes`) y deja vacíos los campos ausentes. Una instancia creada con datos de ejemplo trae filas `DEMO-`. La integración en Apps Script se comprueba a mano (ver README). No se copiaron filas personales ni se modificaron los libros.
 
-Actualización posterior: por solicitud del usuario se completó la estructura de ambos libros y se limpiaron los formularios antiguos. Contrato vigente: revisión 3, encabezados en fila 1 y datos en fila 2. Ver [cambios aplicados y verificaciones](SHEETS_V2_APLICADO.md) y [contrato de columnas](esquema-sheets.json). El mapeo inicial siguiente describe las tablas originales; no se instaló el recolector ni el lector real.
+Actualización posterior: por solicitud del usuario se completó la estructura de ambos libros y se limpiaron los formularios antiguos. Contrato vigente: revisión 3, encabezados en fila 1 y datos en fila 2. Ver [cambios aplicados y verificaciones](SHEETS_V2_APLICADO.md) y [esquema de columnas](../esquema/predeterminado.json). El mapeo inicial siguiente describe las tablas originales; no se instaló el recolector ni el lector real.
 
 ## Fuentes y recorrido
 

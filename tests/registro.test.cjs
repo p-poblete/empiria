@@ -2,66 +2,59 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { servidorDemo } = require('./soporte.cjs');
-const esquema = require('../docs/esquema-sheets.json');
 const principal = 'R - Journal';
 const clonar = valor => JSON.parse(JSON.stringify(valor));
+const esquemaPred = servidorDemo().esquemaPredeterminadoExpandido_();
 
 function caso() {
   const s = servidorDemo();
   const filas = {};
   for (const nombre of [principal, 'R - Participantes']) {
-    const c = s.contratoSeccionRegistro_(nombre);
+    const c = s.contratoSeccionRegistro_(nombre, esquemaPred);
     filas[nombre] = { encabezados: clonar(c.columnas), filas: [] };
   }
-  const c = s.contratoSeccionRegistro_(principal);
+  const c = s.contratoSeccionRegistro_(principal, esquemaPred);
   const fila = c.columnas.map(() => '');
   fila[c.columnas.indexOf('TÍTULO DEL ARTÍCULO')] = 'Artículo sintético';
   filas[principal].filas.push(fila);
   return { s, filas, fila, columnas: c.columnas };
 }
 
-test('contrato Apps Script coincide con el esquema vigente de los libros', () => {
-  const s = servidorDemo();
-  assert.equal(s.ESQUEMA_REGISTRO.version, esquema.version);
-  assert.deepEqual(clonar(s.ESQUEMA_REGISTRO.captura), esquema.captura);
-  assert.deepEqual(clonar(s.ESQUEMA_REGISTRO.tablasSistema), esquema.baseAuxiliar);
-});
-
 test('selección no consecutiva incluye auxiliares y excluye catálogos', () => {
   const s = servidorDemo();
-  const r = s.seccionesRegistro_(['R - Journal', 'R - Proyectos internos']);
+  const r = s.seccionesRegistro_(['R - Journal', 'R - Proyectos internos'], esquemaPred);
   assert.deepEqual(clonar(r.auxiliares), ['LEER PRIMERO', 'SYS - Contexto', 'R - Participantes', 'R - Actividades']);
-  assert.throws(() => s.seccionesRegistro_(['R - Base']), /INVALIDA/);
-  assert.throws(() => s.seccionesRegistro_([principal, principal]), /INVALIDA/);
-  assert.throws(() => s.seccionesRegistro_([]), /VACIA/);
+  assert.throws(() => s.seccionesRegistro_(['R - Base'], esquemaPred), /INVALIDA/);
+  assert.throws(() => s.seccionesRegistro_([principal, principal], esquemaPred), /INVALIDA/);
+  assert.throws(() => s.seccionesRegistro_([], esquemaPred), /VACIA/);
 });
 
 test('rechaza encabezados cambiados y secciones asignadas ausentes antes de escribir', () => {
   const { s, filas } = caso();
   filas[principal].encabezados[3] = 'Nombre cambiado';
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal]), /ESTRUCTURA/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], [], esquemaPred), /ESTRUCTURA/);
   delete filas[principal];
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal]), /ESTRUCTURA/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], [], esquemaPred), /ESTRUCTURA/);
 });
 
 test('IDs desconocidos, duplicados, retirados y relaciones manipuladas se rechazan', () => {
   const { s, filas, fila } = caso();
   fila[0] = 'ID-ajeno';
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal]), /ID_NO_RECONOCIDO/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], [], esquemaPred), /ID_NO_RECONOCIDO/);
   const conocidos = [{ seccion: principal, id: 'ID-ajeno' }];
   filas[principal].filas.push([...fila]);
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], conocidos), /ID_DUPLICADO/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], conocidos, esquemaPred), /ID_DUPLICADO/);
   filas[principal].filas.pop();
   fila[0] = '';
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], conocidos), /RETIRADO/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], conocidos, esquemaPred), /RETIRADO/);
   fila[0] = 'ID-ajeno'; fila[1] = 'identidad-inventada';
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], conocidos), /RELACION_TECNICA/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], conocidos, esquemaPred), /RELACION_TECNICA/);
 });
 
 test('vaciar datos conserva ID, emite aviso y no solicita borrar la BD', () => {
   const { s, filas, fila } = caso();
   fila.fill(''); fila[0] = 'registro-1';
-  const plan = s.planificarCapturaRegistro_(filas, [principal], [{ seccion: principal, id: 'registro-1' }]);
+  const plan = s.planificarCapturaRegistro_(filas, [principal], [{ seccion: principal, id: 'registro-1' }], esquemaPred);
   assert.equal(plan.registros.length, 0);
   assert.equal(plan.avisos[0].codigo, 'REGISTRO_VACIADO_SIN_BAJA');
   assert.equal('borrados' in plan, false);
@@ -70,7 +63,7 @@ test('vaciar datos conserva ID, emite aviso y no solicita borrar la BD', () => {
 test('una sección no asignada no se importa ni se exige por registros anteriores', () => {
   const { s, filas } = caso();
   filas['R - Conferencia'] = { encabezados: ['alterado'], filas: [['valor']] };
-  const plan = s.planificarCapturaRegistro_(filas, [principal], [{ seccion: 'R - Conferencia', id: 'antiguo' }]);
+  const plan = s.planificarCapturaRegistro_(filas, [principal], [{ seccion: 'R - Conferencia', id: 'antiguo' }], esquemaPred);
   assert.equal(plan.registros.length, 1);
   assert.ok(plan.ignoradas.includes('R - Conferencia'));
 });
@@ -79,18 +72,18 @@ test('participantes no pueden referenciar secciones excluidas ni registros inexi
   const { s, filas, fila } = caso();
   fila[0] = 'registro-1';
   filas['R - Participantes'].filas.push(['', 'R - Conferencia', 'registro-1', 'persona-1', 'Autor', 'Autoría', '', '']);
-  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], [{ seccion: principal, id: 'registro-1' }]), /REFERENCIA_INVALIDA/);
+  assert.throws(() => s.planificarCapturaRegistro_(filas, [principal], [{ seccion: principal, id: 'registro-1' }], esquemaPred), /REFERENCIA_INVALIDA/);
   filas['R - Participantes'].filas[0][1] = principal;
-  assert.equal(s.planificarCapturaRegistro_(filas, [principal], [{ seccion: principal, id: 'registro-1' }]).registros.length, 2);
+  assert.equal(s.planificarCapturaRegistro_(filas, [principal], [{ seccion: principal, id: 'registro-1' }], esquemaPred).registros.length, 2);
 });
 
 test('ficha admite únicamente fila 2 y protecciones dejan IDs y cabeceras fuera', () => {
   const s = servidorDemo();
-  assert.deepEqual(clonar(s.rangosEditablesRegistro_('R - Reg. Investigador', 941, 26)), [{ fila: 2, columna: 4, filas: 1, columnas: 23 }]);
-  assert.equal(s.rangosEditablesRegistro_('SYS - Contexto', 1000, 26).length, 0);
-  const c = s.contratoSeccionRegistro_('R - Reg. Investigador');
+  assert.deepEqual(clonar(s.rangosEditablesRegistro_('R - Reg. Investigador', 941, 26, esquemaPred)), [{ fila: 2, columna: 4, filas: 1, columnas: 23 }]);
+  assert.equal(s.rangosEditablesRegistro_('SYS - Contexto', 1000, 26, esquemaPred).length, 0);
+  const c = s.contratoSeccionRegistro_('R - Reg. Investigador', esquemaPred);
   const vacia = c.columnas.map(() => ''); const datos = [...vacia]; datos[3] = 'dato';
-  assert.throws(() => s.planificarCapturaRegistro_({ 'R - Reg. Investigador': { encabezados: c.columnas, filas: [vacia, datos] } }, ['R - Reg. Investigador']), /FICHA_UNICA/);
+  assert.throws(() => s.planificarCapturaRegistro_({ 'R - Reg. Investigador': { encabezados: c.columnas, filas: [vacia, datos] } }, ['R - Reg. Investigador'], [], esquemaPred), /FICHA_UNICA/);
 });
 
 test('no ejecuta fórmulas introducidas como datos ni normaliza ausentes como cero', () => {

@@ -1,378 +1,8 @@
-// Contrato de captura. Sin datos personales ni configuración de cuentas.
-// Mantener sincronizado con docs/esquema-sheets.json.
-var ESQUEMA_REGISTRO = {
-  "version": 3,
-  "captura": [
-    {
-      "hoja": "R - Reg. Investigador",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Reg. Investigador",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "Código RENACYT",
-        "DNI",
-        "Apellidos",
-        "Nombres",
-        "Celular",
-        "Correo",
-        "Disponibilidad lunes",
-        "Disponibilidad martes",
-        "Disponibilidad miércoles",
-        "Disponibilidad jueves",
-        "Disponibilidad viernes",
-        "Tipo de dedicación",
-        "Categoría",
-        "Carrera profesional",
-        "Línea de investigación 1",
-        "Línea de investigación 2",
-        "Línea de investigación 3",
-        "Grupo y nivel RENACYT",
-        "Nivel clasificación RENACYT",
-        "CTIVITAE",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Eventos académicos",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Eventos académicos",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "NOMBRE DEL EVENTO",
-        "TIPO DE EVENTO",
-        "MODALIDAD",
-        "ESTADO",
-        "PAÍS",
-        "CIUDAD",
-        "FECHA",
-        "ROL",
-        "LINK EVENTO",
-        "LINK EVIDENCIA IMAGEN",
-        "LINK EVIDENCIA DOCUMENTO",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Conferencia",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Conferencia",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "TÍTULO DEL ARTÍCULO",
-        "NOMBRE DEL EVENTO",
-        "LINEA DE INVESTIGACIÓN",
-        "INDEXACIÓN",
-        "H-INDEX",
-        "RANKING",
-        "PAÍS",
-        "CIUDAD",
-        "FECHA DE PUBLICACIÓN",
-        "LINK EVENTO",
-        "ESTADO",
-        "LINK EVIDENCIA IMAGEN",
-        "LINK EVIDENCIA DOCUMENTO",
-        "LINK VIDEO (enlace original en encabezado)",
-        "CONTACTOS (NOMBRE, INSTITUCIÓN, CORREO)",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Journal",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Journal",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "TÍTULO DEL ARTÍCULO",
-        "NOMBRE DEL JOURNAL/REVISTAS",
-        "LINEA DE INVESTIGACIÓN",
-        "INDEXACIÓN",
-        "H-INDEX",
-        "CUARTIL",
-        "JIF - Journal Impact Factor",
-        "JCI - Journla Citation Indicator",
-        "PAÍS",
-        "CIUDAD",
-        "FECHA DE PUBLICACIÓN",
-        "LINK JOURNAL/REVISTA",
-        "ESTADO",
-        "LINK EVIDENCIA IMAGEN",
-        "LINK EVIDENCIA DOCUMENTO",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Revistas (editor)",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Revistas (editor)",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "NOMBRE DE LA REVISTA",
-        "INDEXACIÓN",
-        "H-INDEX",
-        "CUARTIL",
-        "JIF - Journal Impact Factor",
-        "JCI - Journla Citation Indicator",
-        "PAÍS",
-        "CIUDAD",
-        "ESTADO",
-        "LINK JOURNAL/REVISTA",
-        "LINK EVIDENCIA IMAGEN",
-        "LINK EVIDENCIA DOCUMENTO",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Proyectos externos",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Proyectos externos",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "N° proyecto",
-        "Tipo de Proyecto",
-        "Título del proyecto",
-        "Objetivo General",
-        "Objetivos específicos",
-        "Fecha de postulaciòn",
-        "Fecha inicio",
-        "Fecha fin",
-        "Línea de investigación",
-        "Área Temática ODCE",
-        "Programa",
-        "Facultad",
-        "Nombre investigador principal",
-        "Docente responsable ULASALLE",
-        "Recursos humanos",
-        "Estado del proyecto",
-        "Presupuesto total",
-        "Presupuesto ejecutado",
-        "Aportación monetaria ULASALLE",
-        "Entidad que financia",
-        "Aportación no monetaria ULASALLE",
-        "link del proyecto",
-        "Resultados",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Control Proyectos externos",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Control Proyectos externos",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "Nº Proyecto",
-        "Título del Proyecto",
-        "Tipo documento",
-        "Título documento",
-        "Descripción",
-        "Enlace",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Proyectos internos",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Proyectos internos",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "N° proyecto",
-        "Tipo de Proyecto",
-        "Título del proyecto",
-        "Objetivo General",
-        "Objetivos específicos",
-        "Fecha inicio",
-        "Fecha fin",
-        "Línea de investigación",
-        "Área Temática ODCE",
-        "Programa",
-        "Facultad",
-        "Nombre investigador principal",
-        "Recursos humanos",
-        "Estado del proyecto",
-        "Presupuesto total",
-        "Presupuesto ejecutado",
-        "link del proyecto",
-        "Resultados",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Semilleros",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Semilleros",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "Nombre del semillero",
-        "Fecha de creación",
-        "Línea de investigación 1",
-        "Línea de investigación 2",
-        "Investigador responsable",
-        "Integrantes docentes",
-        "Integrantes alumnos",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Grupo Investigación",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Grupo Investigación",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "Nombre del grupo de investigación",
-        "Línea de investigación 1",
-        "Línea de investigación 2",
-        "Investigador responsable",
-        "Integrantes docentes",
-        "Integrantes alumnos",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Otras publicaciones",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Otras publicaciones",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "Título publicación",
-        "Tipo",
-        "Link de evidencia",
-        "Estado",
-        "Rol",
-        "Editorial",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
-      "hoja": "R - Base",
-      "filaEncabezado": 1,
-      "primeraFilaDatos": 2,
-      "destino": "DB - Base",
-      "columnas": [
-        "ID registro origen",
-        "ID contribución canónica",
-        "ID registro padre origen",
-        "Tipo de catálogo",
-        "Valor",
-        "Fecha académica adicional",
-        "Ciclo de contribución",
-        "Moneda"
-      ],
-      "columnasTecnicasOcultas": [
-        1,
-        2,
-        3
-      ]
-    }
-  ],
+// Estructura fija: lo que NO se edita desde esquema/predeterminado.json (columnas técnicas,
+// tablas auxiliares y tablas SYS). Las columnas de negocio salen del esquema v4
+// (EsquemaPredeterminado.gs, generado) y se expanden con expandirEsquema_().
+// La «Versión de esquema» de `SYS - Contexto` se rellena al crear el ciclo.
+var ESTRUCTURA_FIJA_ = {
   "auxiliares": [
     {
       "title": "SYS - Contexto",
@@ -385,7 +15,7 @@ var ESQUEMA_REGISTRO = {
       "rows": [
         [
           "Versión de esquema",
-          "3",
+          "",
           "Sistema"
         ],
         [
@@ -677,147 +307,6 @@ var ESQUEMA_REGISTRO = {
       }
     },
     {
-      "title": "SYS - Esquema",
-      "sheetId": 200200009,
-      "columns": [
-        "Versión",
-        "Sección captura",
-        "Fila encabezado",
-        "Primera fila datos",
-        "Tabla destino",
-        "Clave registro origen",
-        "Tipo"
-      ],
-      "rows": [
-        [
-          "3",
-          "R - Reg. Investigador",
-          "1",
-          "2",
-          "DB - Reg. Investigador",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Eventos académicos",
-          "1",
-          "2",
-          "DB - Eventos académicos",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Conferencia",
-          "1",
-          "2",
-          "DB - Conferencia",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Journal",
-          "1",
-          "2",
-          "DB - Journal",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Revistas (editor)",
-          "1",
-          "2",
-          "DB - Revistas (editor)",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Proyectos externos",
-          "1",
-          "2",
-          "DB - Proyectos externos",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Control Proyectos externos",
-          "1",
-          "2",
-          "DB - Control Proyectos externos",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Proyectos internos",
-          "1",
-          "2",
-          "DB - Proyectos internos",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Semilleros",
-          "1",
-          "2",
-          "DB - Semilleros",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Grupo Investigación",
-          "1",
-          "2",
-          "DB - Grupo Investigación",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Otras publicaciones",
-          "1",
-          "2",
-          "DB - Otras publicaciones",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Base",
-          "1",
-          "2",
-          "DB - Base",
-          "ID registro origen",
-          "Principal"
-        ],
-        [
-          "3",
-          "R - Participantes",
-          "1",
-          "2",
-          "SYS - Participantes",
-          "ID vínculo origen",
-          "Relación"
-        ],
-        [
-          "3",
-          "R - Actividades",
-          "1",
-          "2",
-          "Según sección padre",
-          "ID actividad origen",
-          "Actividad"
-        ]
-      ]
-    },
-    {
       "title": "SYS - Secciones asignadas",
       "sheetId": 200200010,
       "columns": [
@@ -859,3 +348,124 @@ var ESQUEMA_REGISTRO = {
     }
   ]
 };
+
+var COLUMNAS_TECNICAS_INICIO_ = ['ID registro origen', 'ID contribución canónica', 'ID registro padre origen'];
+var COLUMNAS_TECNICAS_FIN_ = ['Fecha académica adicional', 'Ciclo de contribución', 'Moneda'];
+var TIPOS_COLUMNA_ESQUEMA_ = ['texto', 'numero', 'fecha', 'url', 'correo'];
+var LIMITE_TEXTO_ESQUEMA_ = 200000;
+
+// Esquema v4 -> secciones con columnas completas (técnicas + negocio), con la misma forma
+// que consumían InstanciaEstructura.gs y Registro*.gs. `atributos` va alineado con `columnas`
+// (null en las técnicas). Función pura: no lee Drive ni caché.
+function expandirEsquema_(esquema) {
+  var captura = esquema.tablas.map(function(t) {
+    var negocio = t.columnas.map(function(c) {
+      return { nombre: c.nombre, tipo: c.tipo || 'texto', obligatoria: c.obligatoria === true, oculta: c.oculta === true, catalogo: c.catalogo || null };
+    });
+    var columnas = COLUMNAS_TECNICAS_INICIO_.concat(negocio.map(function(c) { return c.nombre; }), COLUMNAS_TECNICAS_FIN_);
+    var atributos = COLUMNAS_TECNICAS_INICIO_.map(function() { return null; }).concat(negocio, COLUMNAS_TECNICAS_FIN_.map(function() { return null; }));
+    return { hoja: t.captura, filaEncabezado: 1, primeraFilaDatos: 2, destino: t.destino, columnas: columnas, columnasTecnicasOcultas: [1, 2, 3], atributos: atributos };
+  });
+  return { version: esquema.version, captura: captura, auxiliares: ESTRUCTURA_FIJA_.auxiliares, tablasSistema: ESTRUCTURA_FIJA_.tablasSistema };
+}
+
+function esquemaPredeterminadoExpandido_() {
+  return expandirEsquema_(ESQUEMA_PREDETERMINADO_);
+}
+
+// Parseo de texto con límite. Devuelve { objeto, errores }.
+function analizarTextoEsquema_(texto) {
+  if (typeof texto !== 'string') return { objeto: null, errores: ['El esquema debe ser un texto JSON'] };
+  if (texto.length > LIMITE_TEXTO_ESQUEMA_) return { objeto: null, errores: ['El esquema supera los ' + LIMITE_TEXTO_ESQUEMA_ + ' caracteres'] };
+  try { return { objeto: JSON.parse(texto), errores: [] }; }
+  catch (e) { return { objeto: null, errores: ['JSON ilegible: ' + e.message] }; }
+}
+
+// Texto -> { errores, avisos, objeto }. `objeto` solo si no hay errores.
+function validarTextoEsquema_(texto, idsCatalogos, esquemaAnterior) {
+  var analisis = analizarTextoEsquema_(texto);
+  if (analisis.errores.length) return { errores: analisis.errores, avisos: [], objeto: null };
+  var r = validarEsquema_(analisis.objeto, idsCatalogos, esquemaAnterior);
+  return { errores: r.errores, avisos: r.avisos, objeto: r.errores.length ? null : analisis.objeto };
+}
+
+function esObjetoEsquema_(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function clavesDesconocidasEsquema_(objeto, permitidas, donde, errores) {
+  Object.keys(objeto).forEach(function(k) {
+    if (permitidas.indexOf(k) === -1) errores.push(donde + ': clave desconocida «' + k + '»');
+  });
+}
+
+// Validador puro. idsCatalogos: IDs de catálogo con al menos una fila en CFG - Catálogos.
+// esquemaAnterior (v4 válido o null) solo sirve para los avisos de columnas quitadas o renombradas.
+function validarEsquema_(objeto, idsCatalogos, esquemaAnterior) {
+  var errores = [], avisos = [];
+  if (!esObjetoEsquema_(objeto)) return { errores: ['El esquema debe ser un objeto JSON'], avisos: avisos };
+  clavesDesconocidasEsquema_(objeto, ['version', 'tablas'], 'Esquema', errores);
+  if (typeof objeto.version !== 'number' || objeto.version % 1 !== 0 || objeto.version < 4) errores.push('Esquema: «version» debe ser un entero mayor o igual que 4');
+  if (!Array.isArray(objeto.tablas) || !objeto.tablas.length) {
+    errores.push('Esquema: «tablas» debe ser una lista con al menos una tabla');
+    return { errores: errores, avisos: avisos };
+  }
+  var tecnicas = COLUMNAS_TECNICAS_INICIO_.concat(COLUMNAS_TECNICAS_FIN_, ['ID'], COLUMNAS_META_DESTINO_);
+  var capturas = {}, destinos = {}, destinoDe = {};
+  objeto.tablas.forEach(function(t, i) {
+    var donde = 'Tabla ' + (i + 1);
+    if (!esObjetoEsquema_(t)) { errores.push(donde + ': debe ser un objeto'); return; }
+    if (typeof t.captura === 'string') donde += ' (' + t.captura + ')';
+    clavesDesconocidasEsquema_(t, ['captura', 'destino', 'columnas'], donde, errores);
+    if (typeof t.captura !== 'string' || t.captura.indexOf('R - ') !== 0) errores.push(donde + ': «captura» debe ser un texto con el prefijo «R - »');
+    else {
+      if (t.captura.length > 90) errores.push(donde + ': «captura» supera los 90 caracteres');
+      if (t.captura === 'R - Participantes' || t.captura === 'R - Actividades') errores.push(donde + ': «' + t.captura + '» es un nombre reservado');
+      if (capturas[t.captura]) errores.push(donde + ': la pestaña «' + t.captura + '» está repetida');
+      capturas[t.captura] = true;
+    }
+    if (typeof t.destino !== 'string' || t.destino.indexOf('DB - ') !== 0) errores.push(donde + ': «destino» debe ser un texto con el prefijo «DB - »');
+    else {
+      if (t.destino.length > 90) errores.push(donde + ': «destino» supera los 90 caracteres');
+      if (destinos[t.destino]) errores.push(donde + ': la pestaña «' + t.destino + '» está repetida');
+      destinos[t.destino] = true;
+      if (typeof t.captura === 'string') destinoDe[t.captura] = t.destino;
+    }
+    if (!Array.isArray(t.columnas) || !t.columnas.length) { errores.push(donde + ': la tabla no tiene columnas'); return; }
+    var nombres = {};
+    t.columnas.forEach(function(c, j) {
+      var en = donde + ', columna ' + (j + 1);
+      if (!esObjetoEsquema_(c)) { errores.push(en + ': debe ser un objeto'); return; }
+      if (typeof c.nombre === 'string' && c.nombre.trim()) en += ' (' + c.nombre + ')';
+      clavesDesconocidasEsquema_(c, ['nombre', 'tipo', 'obligatoria', 'oculta', 'catalogo'], en, errores);
+      if (typeof c.nombre !== 'string' || !c.nombre.trim()) errores.push(en + ': falta el nombre');
+      else {
+        if (c.nombre.length > 100) errores.push(en + ': el nombre supera los 100 caracteres');
+        if (/^[=+@-]/.test(c.nombre)) errores.push(en + ': el nombre no puede empezar por = + - @ (Sheets lo tomaría como fórmula)');
+        if (nombres[c.nombre]) errores.push(en + ': el nombre está repetido en la tabla');
+        nombres[c.nombre] = true;
+        if (tecnicas.indexOf(c.nombre) !== -1) errores.push(en + ': «' + c.nombre + '» es una columna técnica reservada');
+      }
+      if (c.tipo !== undefined && TIPOS_COLUMNA_ESQUEMA_.indexOf(c.tipo) === -1) errores.push(en + ': tipo desconocido «' + c.tipo + '» (usa ' + TIPOS_COLUMNA_ESQUEMA_.join(', ') + ')');
+      ['obligatoria', 'oculta'].forEach(function(k) {
+        if (c[k] !== undefined && typeof c[k] !== 'boolean') errores.push(en + ': «' + k + '» debe ser true o false');
+      });
+      if (c.catalogo !== undefined && (typeof c.catalogo !== 'string' || (idsCatalogos || []).indexOf(c.catalogo) === -1)) errores.push(en + ': el catálogo «' + c.catalogo + '» no existe en CFG - Catálogos');
+    });
+  });
+  [['R - Reg. Investigador', 'DB - Reg. Investigador'], ['R - Base', 'DB - Base']].forEach(function(p) {
+    if (!capturas[p[0]]) errores.push('Falta la tabla obligatoria «' + p[0] + '»');
+    else if (destinoDe[p[0]] !== p[1]) errores.push('La tabla «' + p[0] + '» debe tener el destino «' + p[1] + '»');
+  });
+  if (esquemaAnterior && Array.isArray(esquemaAnterior.tablas) && !errores.length) {
+    var nuevas = {};
+    objeto.tablas.forEach(function(t) { nuevas[t.destino] = t.columnas.map(function(c) { return c.nombre; }); });
+    esquemaAnterior.tablas.forEach(function(t) {
+      if (!nuevas[t.destino]) return;
+      t.columnas.forEach(function(c) {
+        if (nuevas[t.destino].indexOf(c.nombre) === -1) avisos.push('Tabla ' + t.destino + ': la columna «' + c.nombre + '» ya no está en el esquema. Sus datos en el ciclo quedan bajo ese nombre (huérfana), no se trasladan a otra columna y Reportes mostrará ese campo vacío. Renombrar equivale a quitar y añadir.');
+      });
+    });
+  }
+  return { errores: errores, avisos: avisos };
+}

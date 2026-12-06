@@ -1,16 +1,17 @@
 // INICIO: Parámetros y catálogos del sistema (CFG - … de la instancia)
-// Los datos viven en la BD de la instancia.
-var CATALOGOS_REQUERIDOS_ = ['facultades', 'carreras', 'planesEstudio', 'lineasInvestigacion', 'ciclosAcademicos'];
+// Los datos viven en el libro Empiria_Instancia de la raíz.
+var CATALOGOS_REQUERIDOS_ = ['facultades', 'carreras', 'planesEstudio', 'lineasInvestigacion'];
 
 function hojaConfiguracionInstancia_(instancia, nombre, columnas) {
-  var hoja = libroInstancia_(instancia, 'bd').getSheetByName(nombre);
+  var hoja = libroInstancia_(instancia, 'instancia').getSheetByName(nombre);
   if (!hoja || !encabezadosCoinciden_(hoja, columnas)) throw new Error('ESTRUCTURA: la pestaña ' + nombre + ' falta o sus encabezados no coinciden.');
   return hoja;
 }
 
-function filasConfiguracion_(hoja, n) {
-  var ultima = hoja.getLastRow();
-  return ultima < 2 ? [] : hoja.getRange(2, 1, ultima - 1, n).getValues();
+// Filas por nombre de columna (CA10), como listas en el orden de `columnas`, con su n.º de fila en `_fila`.
+function filasConfiguracion_(hoja, columnas) {
+  var tabla = leerTablaInstancia_(hoja, columnas);
+  return { tabla: tabla, filas: tabla.filas.map(function(o) { var f = columnas.map(function(c) { return o[c]; }); f._fila = o._fila; return f; }) };
 }
 
 // Inverso de textoCeldaInstancia_: quita el ' que protege de fórmulas.
@@ -26,25 +27,25 @@ function parametroDesdeFila_(fila) {
 
 function leerParametrosInstancia_(instancia) {
   var hoja = hojaConfiguracionInstancia_(instancia, 'CFG - Parámetros', COLUMNAS_CFG_PARAMETROS_);
-  var filas = filasConfiguracion_(hoja, COLUMNAS_CFG_PARAMETROS_.length);
-  return { hoja: hoja, filas: filas, parametros: filas.map(parametroDesdeFila_) };
+  var lectura = filasConfiguracion_(hoja, COLUMNAS_CFG_PARAMETROS_);
+  return { tabla: lectura.tabla, filas: lectura.filas, parametros: lectura.filas.map(parametroDesdeFila_) };
 }
 
 function leerCatalogosInstancia_(instancia) {
   var hoja = hojaConfiguracionInstancia_(instancia, 'CFG - Catálogos', COLUMNAS_CFG_CATALOGOS_);
   var datos = {};
   CATALOGOS_REQUERIDOS_.forEach(function(nombre) { datos[nombre] = []; });
-  filasConfiguracion_(hoja, COLUMNAS_CFG_CATALOGOS_.length).forEach(function(fila, i) {
+  filasConfiguracion_(hoja, COLUMNAS_CFG_CATALOGOS_).filas.forEach(function(fila) {
     var t = fila.map(leerTextoCeldaInstancia_);
     if (!t[0] && !t[1]) return;
     var extra = {};
     if (t[3]) {
       try { extra = JSON.parse(t[3]); } catch (e) { extra = null; }
-      if (!extra || typeof extra !== 'object' || Array.isArray(extra)) throw new Error('ESTRUCTURA: Extra (JSON) inválido en CFG - Catálogos, fila ' + (i + 2) + '.');
+      if (!extra || typeof extra !== 'object' || Array.isArray(extra)) throw new Error('ESTRUCTURA: Extra (JSON) inválido en CFG - Catálogos, fila ' + fila._fila + '.');
     }
     if (!datos[t[0]]) datos[t[0]] = [];
     var item = Object.assign({}, extra, { id: t[1], descripcion: t[2] });
-    Object.defineProperty(item, 'fila', { value: i + 2 }); // no enumerable: no viaja al cliente
+    Object.defineProperty(item, 'fila', { value: fila._fila }); // no enumerable: no viaja al cliente
     datos[t[0]].push(item);
   });
   if (CATALOGOS_REQUERIDOS_.some(function(nombre) {
@@ -76,9 +77,7 @@ function actualizarParametroSistema(instancia, codigo, valor) {
   if (indice === -1) throw new Error('VALIDACION: el parámetro ' + codigo + ' no existe.');
   var parametro = lectura.parametros[indice];
   if (!parametro.editable) throw new Error('VALIDACION: el parámetro ' + codigo + ' no es editable.');
-  if ((parametro.tipo === 'CICLO' || codigo === 'CICLO_VIGENTE') && !leerCatalogosInstancia_(abierta).ciclosAcademicos.some(function(c) { return c.id === valor; }))
-    throw new Error('VALIDACION: ' + codigo + ' debe coincidir con un ID del catálogo ciclosAcademicos.');
-  lectura.hoja.getRange(indice + 2, 2).setNumberFormat('@').setValue(textoCeldaInstancia_(valor));
+  lectura.tabla.hoja.getRange(lectura.filas[indice]._fila, lectura.tabla.encabezados.indexOf('Valor') + 1).setNumberFormat('@').setValue(textoCeldaInstancia_(valor));
   parametro.valor = valor;
   return parametro;
 }

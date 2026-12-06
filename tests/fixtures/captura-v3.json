@@ -1,0 +1,371 @@
+[
+  {
+    "hoja": "R - Reg. Investigador",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Reg. Investigador",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "Código RENACYT",
+      "DNI",
+      "Apellidos",
+      "Nombres",
+      "Celular",
+      "Correo",
+      "Disponibilidad lunes",
+      "Disponibilidad martes",
+      "Disponibilidad miércoles",
+      "Disponibilidad jueves",
+      "Disponibilidad viernes",
+      "Tipo de dedicación",
+      "Categoría",
+      "Carrera profesional",
+      "Línea de investigación 1",
+      "Línea de investigación 2",
+      "Línea de investigación 3",
+      "Grupo y nivel RENACYT",
+      "Nivel clasificación RENACYT",
+      "CTIVITAE",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Eventos académicos",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Eventos académicos",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "NOMBRE DEL EVENTO",
+      "TIPO DE EVENTO",
+      "MODALIDAD",
+      "ESTADO",
+      "PAÍS",
+      "CIUDAD",
+      "FECHA",
+      "ROL",
+      "LINK EVENTO",
+      "LINK EVIDENCIA IMAGEN",
+      "LINK EVIDENCIA DOCUMENTO",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Conferencia",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Conferencia",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "TÍTULO DEL ARTÍCULO",
+      "NOMBRE DEL EVENTO",
+      "LINEA DE INVESTIGACIÓN",
+      "INDEXACIÓN",
+      "H-INDEX",
+      "RANKING",
+      "PAÍS",
+      "CIUDAD",
+      "FECHA DE PUBLICACIÓN",
+      "LINK EVENTO",
+      "ESTADO",
+      "LINK EVIDENCIA IMAGEN",
+      "LINK EVIDENCIA DOCUMENTO",
+      "LINK VIDEO (enlace original en encabezado)",
+      "CONTACTOS (NOMBRE, INSTITUCIÓN, CORREO)",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Journal",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Journal",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "TÍTULO DEL ARTÍCULO",
+      "NOMBRE DEL JOURNAL/REVISTAS",
+      "LINEA DE INVESTIGACIÓN",
+      "INDEXACIÓN",
+      "H-INDEX",
+      "CUARTIL",
+      "JIF - Journal Impact Factor",
+      "JCI - Journla Citation Indicator",
+      "PAÍS",
+      "CIUDAD",
+      "FECHA DE PUBLICACIÓN",
+      "LINK JOURNAL/REVISTA",
+      "ESTADO",
+      "LINK EVIDENCIA IMAGEN",
+      "LINK EVIDENCIA DOCUMENTO",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Revistas (editor)",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Revistas (editor)",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "NOMBRE DE LA REVISTA",
+      "INDEXACIÓN",
+      "H-INDEX",
+      "CUARTIL",
+      "JIF - Journal Impact Factor",
+      "JCI - Journla Citation Indicator",
+      "PAÍS",
+      "CIUDAD",
+      "ESTADO",
+      "LINK JOURNAL/REVISTA",
+      "LINK EVIDENCIA IMAGEN",
+      "LINK EVIDENCIA DOCUMENTO",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Proyectos externos",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Proyectos externos",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "N° proyecto",
+      "Tipo de Proyecto",
+      "Título del proyecto",
+      "Objetivo General",
+      "Objetivos específicos",
+      "Fecha de postulaciòn",
+      "Fecha inicio",
+      "Fecha fin",
+      "Línea de investigación",
+      "Área Temática ODCE",
+      "Programa",
+      "Facultad",
+      "Nombre investigador principal",
+      "Docente responsable ULASALLE",
+      "Recursos humanos",
+      "Estado del proyecto",
+      "Presupuesto total",
+      "Presupuesto ejecutado",
+      "Aportación monetaria ULASALLE",
+      "Entidad que financia",
+      "Aportación no monetaria ULASALLE",
+      "link del proyecto",
+      "Resultados",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Control Proyectos externos",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Control Proyectos externos",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "Nº Proyecto",
+      "Título del Proyecto",
+      "Tipo documento",
+      "Título documento",
+      "Descripción",
+      "Enlace",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Proyectos internos",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Proyectos internos",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "N° proyecto",
+      "Tipo de Proyecto",
+      "Título del proyecto",
+      "Objetivo General",
+      "Objetivos específicos",
+      "Fecha inicio",
+      "Fecha fin",
+      "Línea de investigación",
+      "Área Temática ODCE",
+      "Programa",
+      "Facultad",
+      "Nombre investigador principal",
+      "Recursos humanos",
+      "Estado del proyecto",
+      "Presupuesto total",
+      "Presupuesto ejecutado",
+      "link del proyecto",
+      "Resultados",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Semilleros",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Semilleros",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "Nombre del semillero",
+      "Fecha de creación",
+      "Línea de investigación 1",
+      "Línea de investigación 2",
+      "Investigador responsable",
+      "Integrantes docentes",
+      "Integrantes alumnos",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Grupo Investigación",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Grupo Investigación",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "Nombre del grupo de investigación",
+      "Línea de investigación 1",
+      "Línea de investigación 2",
+      "Investigador responsable",
+      "Integrantes docentes",
+      "Integrantes alumnos",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Otras publicaciones",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Otras publicaciones",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "Título publicación",
+      "Tipo",
+      "Link de evidencia",
+      "Estado",
+      "Rol",
+      "Editorial",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "hoja": "R - Base",
+    "filaEncabezado": 1,
+    "primeraFilaDatos": 2,
+    "destino": "DB - Base",
+    "columnas": [
+      "ID registro origen",
+      "ID contribución canónica",
+      "ID registro padre origen",
+      "Tipo de catálogo",
+      "Valor",
+      "Fecha académica adicional",
+      "Ciclo de contribución",
+      "Moneda"
+    ],
+    "columnasTecnicasOcultas": [
+      1,
+      2,
+      3
+    ]
+  }
+]

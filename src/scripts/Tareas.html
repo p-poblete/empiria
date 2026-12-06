@@ -373,7 +373,7 @@
     transaccion.esperandoReintento = false;
     transaccion.enVuelo = true;
     try {
-      var respuesta = await llamarServidor('publicarActividadDemo', [datos, { comportamiento: comportamientoClassroom() }]);
+      var respuesta = await llamarServidorCiclo('publicarActividadDemo', [datos, { comportamiento: comportamientoClassroom() }]);
       transaccion.respuestaPendiente = { respuesta: respuesta };
     } catch (error) {
       transaccion.respuestaPendiente = { error: error };
@@ -438,7 +438,7 @@
     if (!transaccion.datos) { finalizarTransaccion(transaccion.id, 'Cancelado'); resetearBotonCrear(); return true; }
     tareas.cancelando = true;
     try {
-      var respuesta = await llamarServidor('cancelarActividadDemo', [transaccion.datos.idOperacion]);
+      var respuesta = await llamarServidorCiclo('cancelarActividadDemo', [transaccion.datos.idOperacion]);
       if (!respuesta || respuesta.idOperacion !== transaccion.datos.idOperacion || respuesta.estado !== 'Cancelado') throw new Error('Cancelación no confirmada.');
       Alpine.store('tareas').recargarTrasOperacion();
       finalizarTransaccion(transaccion.id, 'Cancelado');

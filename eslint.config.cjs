@@ -6,7 +6,7 @@ const apps = ['HtmlService', 'SpreadsheetApp', 'DriveApp', 'Session', 'LockServi
 const comoGlobales = (lista, modo = 'readonly') => Object.fromEntries(lista.map((n) => [n, modo]));
 
 // Definidas por comun/Base e incluidas en todas las páginas (CA1).
-const base = ['llamarServidor', 'escaparHtml', 'avisar', 'datosServidor', 'sesionExpirada', 'urlVista'];
+const base = ['llamarServidor', 'llamarServidorCiclo', 'escaparHtml', 'avisar', 'datosServidor', 'sesionExpirada', 'urlVista'];
 // Definidas por vistas/partes/CondicionesPrueba, que solo incluyen Tareas y Reportes (fase 3 las retira).
 const condiciones = ['CONDICIONES_PRUEBA', 'estaConPrueba', 'consumirPrueba', 'condicionComportamientoClassroom', 'condicionRepositorioReportes', 'condicionConsolidadoError', 'probarOperacionProtegida'];
 // Funciones de página que tests/navegador.cjs invoca dentro de page.evaluate.

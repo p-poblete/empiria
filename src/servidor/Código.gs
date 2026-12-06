@@ -9,16 +9,15 @@ var VISTAS_ = {
   clases: { archivo: 'Clases', titulo: 'Clases' },
   configuracion: { archivo: 'Configuracion', titulo: 'Configuración' }
 };
-// Ciclo que se usa si la instancia no permite leer CICLO_VIGENTE.
-var CICLO_PREDETERMINADO_ = 'Ciclo 2026-II';
-
 function doGet(e) {
   var parametros = e && e.parameter ? e.parameter : {};
   var id = String(parametros.instancia || '');
   var validacion = id ? validarInstancia_(id) : { estado: 'sin_instancia' };
-  if (validacion.estado !== 'ok') {
+  // CA12: Config sin instancia, con un estado distinto de ok o con vista=config.
+  if (validacion.estado !== 'ok' || parametros.vista === 'config') {
     return servirPagina_('vistas/Config', 'Configuración de Empiria', { motivo: { estado: validacion.estado, id: id, nombre: validacion.nombre || '', editable: !!validacion.editable,
-      faltantes: validacion.faltantes || [], invalidos: validacion.invalidos || [] } });
+      faltantes: validacion.faltantes || [], invalidos: validacion.invalidos || [], errores: validacion.errores || [], avisos: validacion.avisos || [],
+      url: validacion.estado === 'ok' ? ScriptApp.getService().getUrl() + '?instancia=' + id : '' } });
   }
   recordarInstancia_(id, validacion);
   var datos = datosPagina_(id, validacion, parametros.vista, parametros.ciclo, ScriptApp.getService().getUrl());
@@ -40,7 +39,7 @@ function servirPagina_(archivo, titulo, datos) {
 function datosPagina_(id, validacion, vista, ciclo, urlApp) {
   vista = typeof vista === 'string' && Object.prototype.hasOwnProperty.call(VISTAS_, vista) ? vista : 'inicio';
   var configuracionInicial = cargarConfiguracionInicial_(id);
-  var ciclos = ciclosPagina_(id, configuracionInicial);
+  var ciclos = ciclosPagina_(id, validacion);
   var conocido = ciclos.lista.some(function(c) { return c.nombre === ciclo; });
   return {
     vista: vista,
@@ -48,20 +47,20 @@ function datosPagina_(id, validacion, vista, ciclo, urlApp) {
     ciclos: ciclos,
     usuario: { correo: String(Session.getActiveUser().getEmail() || '') },
     urlApp: urlApp,
-    instancia: { id: id, nombre: validacion.nombre, editable: validacion.editable, urlPlantillas: 'https://drive.google.com/drive/folders/' + validacion.ids.plantillas },
+    instancia: { id: id, nombre: validacion.nombre, editable: validacion.editable, urlPlantillas: 'https://drive.google.com/drive/folders/' + validacion.cicloActivo.ids.plantillas },
     configuracionInicial: configuracionInicial
   };
 }
 
-// Ciclos del selector de la cabecera. Nunca lanza: sin catálogo legible, solo el vigente.
-function ciclosPagina_(id, configuracionInicial) {
-  var parametro = configuracionInicial.disponible && configuracionInicial.datos.parametros.find(function(p) { return p.codigo === 'CICLO_VIGENTE'; });
-  var vigente = parametro && parametro.valor ? 'Ciclo ' + parametro.valor : CICLO_PREDETERMINADO_;
+// Ciclos del selector de la cabecera (SYS - Ciclos); el vigente es el ACTIVO. Nunca lanza:
+// si SYS - Ciclos no se puede leer, solo el vigente.
+function ciclosPagina_(id, validacion) {
+  var vigente = validacion.cicloActivo.nombre;
   try {
-    var lista = ciclosInstancia_(leerCatalogosInstancia_(abrirInstancia_(id)), parametro && parametro.valor).map(function(c) { return { nombre: c.nombre, estado: c.estado }; });
+    var lista = leerCiclosInstancia_(abrirInstancia_(id)).map(function(c) { return { nombre: c.nombre, estado: c.estado }; });
     if (lista.some(function(c) { return c.nombre === vigente; })) return { lista: lista, vigente: vigente };
   } catch (e) {
-    // Catálogo ilegible: se ofrece solo el vigente.
+    // SYS - Ciclos ilegible: se ofrece solo el vigente.
   }
   return { lista: [{ nombre: vigente, estado: 'ACTIVO' }], vigente: vigente };
 }

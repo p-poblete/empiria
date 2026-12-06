@@ -60,6 +60,12 @@
     });
   }
 
+  // CA14: igual que llamarServidor, pero antepone también el ciclo ya resuelto por doGet
+  // (datosServidor.ciclo), nunca el texto crudo de la URL.
+  function llamarServidorCiclo(nombre, argumentos) {
+    return llamarServidor(nombre, [datosServidor.ciclo].concat(argumentos || []));
+  }
+
   // CA10: único tratamiento de los prefijos INSTANCIA: y PERMISO:.
   function avisoAccesoInstancia(error) {
     var dialogo = document.getElementById('aviso-instancia');

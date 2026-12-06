@@ -4,9 +4,10 @@ function errorRegistro_(codigo) {
   throw new Error('REGISTRO: ' + codigo);
 }
 
-function seccionesRegistro_(seleccion) {
+// `esquema` es el esquema expandido (expandirEsquema_).
+function seccionesRegistro_(seleccion, esquema) {
   if (!Array.isArray(seleccion) || !seleccion.length) errorRegistro_('SELECCION_VACIA');
-  var catalogo = ESQUEMA_REGISTRO.captura.filter(function(s) { return s.hoja !== 'R - Base'; });
+  var catalogo = esquema.captura.filter(function(s) { return s.hoja !== 'R - Base'; });
   var unicas = [];
   seleccion.forEach(function(nombre) {
     if (!catalogo.some(function(s) { return s.hoja === nombre; }) || unicas.indexOf(nombre) !== -1) errorRegistro_('SELECCION_INVALIDA');
@@ -18,10 +19,10 @@ function seccionesRegistro_(seleccion) {
   return { principales: unicas, auxiliares: auxiliares };
 }
 
-function contratoSeccionRegistro_(nombre) {
-  var principal = ESQUEMA_REGISTRO.captura.find(function(s) { return s.hoja === nombre; });
+function contratoSeccionRegistro_(nombre, esquema) {
+  var principal = esquema.captura.find(function(s) { return s.hoja === nombre; });
   if (principal) return { nombre: nombre, columnas: principal.columnas, inicioDatos: 3, destino: principal.destino };
-  var auxiliar = ESQUEMA_REGISTRO.auxiliares.find(function(s) { return s.title === nombre && nombre !== 'SYS - Contexto'; });
+  var auxiliar = esquema.auxiliares.find(function(s) { return s.title === nombre && nombre !== 'SYS - Contexto'; });
   if (!auxiliar) errorRegistro_('SECCION_DESCONOCIDA');
   return { nombre: nombre, columnas: auxiliar.columns, inicioDatos: 1, destino: null };
 }
@@ -37,15 +38,15 @@ function valorRegistro_(valor) {
 }
 
 // Solo devuelve un plan: ninguna escritura ocurre antes de validar todas las hojas.
-function planificarCapturaRegistro_(instantanea, seleccion, conocidos) {
-  var permitidas = seccionesRegistro_(seleccion);
+function planificarCapturaRegistro_(instantanea, seleccion, conocidos, esquema) {
+  var permitidas = seccionesRegistro_(seleccion, esquema);
   var nombres = permitidas.principales.concat(permitidas.auxiliares.filter(function(n) { return n.indexOf('R - ') === 0; }));
   var plan = { registros: [], avisos: [], ignoradas: Object.keys(instantanea).filter(function(n) { return nombres.indexOf(n) === -1; }) };
   var vistos = {}, referencias = {};
   conocidos = conocidos || [];
   nombres.forEach(function(nombre) {
     var hoja = instantanea[nombre];
-    var contrato = contratoSeccionRegistro_(nombre);
+    var contrato = contratoSeccionRegistro_(nombre, esquema);
     if (!hoja || !Array.isArray(hoja.encabezados) || JSON.stringify(hoja.encabezados) !== JSON.stringify(contrato.columnas)) errorRegistro_('ESTRUCTURA_ALTERADA');
     var datosFicha = 0;
     (hoja.filas || []).forEach(function(fila, indice) {
@@ -90,9 +91,9 @@ function planificarCapturaRegistro_(instantanea, seleccion, conocidos) {
   return plan;
 }
 
-function rangosEditablesRegistro_(nombre, filas, columnas) {
+function rangosEditablesRegistro_(nombre, filas, columnas, esquema) {
   if (nombre === 'R - Base' || nombre === 'SYS - Contexto' || nombre === 'LEER PRIMERO') return [];
-  var contrato = contratoSeccionRegistro_(nombre);
+  var contrato = contratoSeccionRegistro_(nombre, esquema);
   if (columnas < contrato.columnas.length || filas < 2) errorRegistro_('CUADRICULA_INVALIDA');
   return [{ fila: 2, columna: contrato.inicioDatos + 1, filas: nombre === 'R - Reg. Investigador' ? 1 : filas - 1, columnas: contrato.columnas.length - contrato.inicioDatos }];
 }

@@ -60,10 +60,10 @@ function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
     vincularArchivoEntregaRegistro_(contexto);
     var origenes = tablaRegistro_(contexto.bd, 'SYS - Orígenes');
     var propios = origenes.filas.filter(function(o) { return coincideOrigenRegistro_(o, contexto); });
-    var instantanea = leerCapturaRegistro_(libro, contexto.seleccion);
+    var instantanea = leerCapturaRegistro_(libro, contexto.seleccion, contexto.esquema);
     restaurarIdsPendientesRegistro_(libro, instantanea, propios);
     var conocidos = conocidosRegistro_(contexto.bd, propios);
-    var plan = planificarCapturaRegistro_(instantanea, contexto.seleccion, conocidos);
+    var plan = planificarCapturaRegistro_(instantanea, contexto.seleccion, conocidos, contexto.esquema);
     var personas = tablaRegistro_(contexto.bd, 'SYS - Personas').filas;
     plan.registros.filter(function(r) { return r.seccion === 'R - Participantes'; }).forEach(function(r) {
       if (personas.filter(function(p) { return String(p['ID investigador Empiria']) === String(r.valores[3]) && p['Estado identidad'] === 'Verificada'; }).length !== 1) errorRegistro_('PARTICIPANTE_NO_VERIFICADO');
@@ -76,7 +76,7 @@ function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
       if (!tablas[nombre]) tablas[nombre] = tablaRegistro_(contexto.bd, nombre);
       var clave = r.seccion === 'R - Actividades' ? 'ID actividad' : r.seccion === 'R - Participantes' ? 'ID vínculo' : 'ID';
       if (tablas[nombre].encabezados.indexOf(clave) === -1) errorRegistro_('DESTINO_SIN_ID_ESTABLE');
-      if (r.contrato.destino && r.contrato.columnas.slice(3, -3).some(function(n) { return tablas[nombre].encabezados.indexOf(n) === -1; })) errorRegistro_('DESTINO_INCOMPATIBLE');
+      // CA17: las columnas de negocio son opcionales; quitada una, su valor simplemente no se escribe.
     });
     var contribuciones = tablaRegistro_(contexto.bd, 'SYS - Contribuciones');
     var bitacora = tablaRegistro_(contexto.bd, 'SYS - Recolecciones');

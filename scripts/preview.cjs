@@ -11,7 +11,7 @@ const origen = 'http://127.0.0.1:' + puerto;
 function urlLibro(id) { return origen + '/consolidado/' + id; }
 const { s: backend, drive } = servidorConInstancia({ relojReal: true, drive: { urlArchivo: urlLibro }, servicios: { Logger: { log() {} }, ScriptApp: { getService: () => ({ getUrl: () => origen }) } } });
 // Todos los endpoints que llaman las páginas (llamarServidor) y Config.
-const metodos = new Set(['obtenerPlantillasTarea', 'obtenerContextoTareas', 'crearPlantillaInstancia', 'publicarActividadDemo', 'cancelarActividadDemo', 'obtenerDatosReportes', 'obtenerConsolidadoCiclo', 'obtenerParametrosSistema', 'actualizarParametroSistema', 'obtenerCatalogosSistema', 'consultarInstancia', 'crearInstancia', 'repararInstancia']);
+const metodos = new Set(['obtenerPlantillasTarea', 'obtenerContextoTareas', 'crearPlantillaInstancia', 'publicarActividadDemo', 'cancelarActividadDemo', 'obtenerDatosReportes', 'obtenerConsolidadoCiclo', 'obtenerParametrosSistema', 'actualizarParametroSistema', 'obtenerCatalogosSistema', 'consultarInstancia', 'crearInstancia', 'repararInstancia', 'abrirCiclo', 'obtenerEsquema', 'validarEsquema', 'guardarEsquema', 'restaurarEsquema']);
 const puente = `<script>
 (function() {
   function runner(exito, fallo) {

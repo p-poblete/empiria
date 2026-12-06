@@ -26,7 +26,7 @@
       cargarContexto: async function() {
         var solicitud = ++this.solicitudContexto;
         try {
-          var r = await llamarServidor('obtenerContextoTareas', []);
+          var r = await llamarServidorCiclo('obtenerContextoTareas', []);
           if (solicitud !== this.solicitudContexto) return;
           if (!r || !Array.isArray(r.ciclos) || !r.clases || typeof r.clases !== 'object' || !Array.isArray(r.tareas)) throw new Error('Contexto de tareas inválido.');
           this.contexto = r;
@@ -58,7 +58,7 @@
         this.cargandoPlantillas = true;
         this.errorPlantillas = '';
         try {
-          var respuesta = await llamarServidor('obtenerPlantillasTarea', []);
+          var respuesta = await llamarServidorCiclo('obtenerPlantillasTarea', []);
           if (solicitud !== this.solicitud) return;
           if (!respuesta || !Array.isArray(respuesta.plantillas) || respuesta.plantillas.some(function(p) { return !p || !p.id || !p.nombre || !Array.isArray(p.hojas); })) throw new Error('Catálogo de plantillas inválido.');
           this.plantillas = respuesta.plantillas;

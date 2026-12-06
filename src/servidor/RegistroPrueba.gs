@@ -31,7 +31,7 @@ function prepararPruebaSinBloqueoRegistro_(instancia) {
   var props = PropertiesService.getScriptProperties();
   var prueba = JSON.parse(props.getProperty('EMPIRIA_PRUEBA_CONFIG') || '{}');
   if (!prueba.idClase || !prueba.correoInvestigador || !prueba.ciclo) errorRegistro_('PRUEBA_SIN_CONFIGURAR');
-  var seleccion = seccionesRegistro_(prueba.secciones || ['R - Journal']);
+  var seleccion = seccionesRegistro_(prueba.secciones || ['R - Journal'], config.esquema);
   Classroom.Courses.Teachers.get(prueba.idClase, 'me');
   var perfil = Classroom.UserProfiles.get(prueba.correoInvestigador);
   // Si falta la membresía, falla sin enviar invitaciones.
@@ -81,12 +81,12 @@ function prepararPruebaSinBloqueoRegistro_(instancia) {
   var asignaciones = tablaRegistro_(bd, 'SYS - Asignaciones');
   var asignadas = asignaciones.filas.filter(function(a) { return String(a['ID clase Classroom']) === String(prueba.idClase) && String(a['ID tarea Classroom']) === String(tarea.id) && String(a['ID usuario Classroom']) === String(perfil.id); });
   if (asignadas.length > 1) errorRegistro_('ASIGNACION_DUPLICADA');
-  if (!asignadas.length) guardarFilaRegistro_(asignaciones, { 'ID asignación': Utilities.getUuid(), 'ID clase Classroom': String(prueba.idClase), 'ID tarea Classroom': String(tarea.id), 'ID usuario Classroom': String(perfil.id), 'ID investigador Empiria': persona['ID investigador Empiria'], 'Ciclo de asignación': prueba.ciclo, 'ID plantilla': operacion.plantilla, 'Versión esquema': String(ESQUEMA_REGISTRO.version), 'Fecha asignación': new Date(), 'Estado asignación': 'Asignada' });
+  if (!asignadas.length) guardarFilaRegistro_(asignaciones, { 'ID asignación': Utilities.getUuid(), 'ID clase Classroom': String(prueba.idClase), 'ID tarea Classroom': String(tarea.id), 'ID usuario Classroom': String(perfil.id), 'ID investigador Empiria': persona['ID investigador Empiria'], 'Ciclo de asignación': prueba.ciclo, 'ID plantilla': operacion.plantilla, 'Versión esquema': String(config.esquema.version), 'Fecha asignación': new Date(), 'Estado asignación': 'Asignada' });
   var secciones = tablaRegistro_(bd, 'SYS - Secciones asignadas');
   seleccion.principales.concat(seleccion.auxiliares).forEach(function(nombre) {
     var existentes = secciones.filas.filter(function(s) { return String(s['ID clase Classroom']) === String(prueba.idClase) && String(s['ID tarea Classroom']) === String(tarea.id) && s['Sección captura'] === nombre; });
     if (existentes.length > 1) errorRegistro_('SECCION_ASIGNADA_DUPLICADA');
-    if (!existentes.length) guardarFilaRegistro_(secciones, { 'ID clase Classroom': String(prueba.idClase), 'ID tarea Classroom': String(tarea.id), 'ID plantilla de tarea': operacion.plantilla, 'Versión esquema': String(ESQUEMA_REGISTRO.version), 'Sección captura': nombre, 'Tipo de sección': seleccion.principales.indexOf(nombre) !== -1 ? 'Principal' : 'Auxiliar' });
+    if (!existentes.length) guardarFilaRegistro_(secciones, { 'ID clase Classroom': String(prueba.idClase), 'ID tarea Classroom': String(tarea.id), 'ID plantilla de tarea': operacion.plantilla, 'Versión esquema': String(config.esquema.version), 'Sección captura': nombre, 'Tipo de sección': seleccion.principales.indexOf(nombre) !== -1 ? 'Principal' : 'Auxiliar' });
   });
   return { idClase: String(prueba.idClase), idTarea: String(tarea.id), estado: tarea.state, urlTarea: tarea.alternateLink || '', idPlantillaTarea: operacion.plantilla, idInvestigador: persona['ID investigador Empiria'], invitacionesEnviadas: 0 };
 }
