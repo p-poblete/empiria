@@ -1,3 +1,12 @@
+# Estado vigente — fase 2: instancia por ciclo (2026-12-06)
+
+- Fase 2 en `feat/instancia-ciclo` (desde feat/calidad). Spec `docs/spec-instancia-ciclo.md` (2 rondas de pez dorado). 4 cortes aprobados en 1 iteración cada uno; minos sin bloqueantes (1/2).
+- Commit de implementación `23d6bd5`: esquema v4 fuente única (`esquema/predeterminado.json` → `src/servidor/EsquemaPredeterminado.gs`) con validador; raíz de instancia + subcarpeta por ciclo; `SYS - Ciclos` sustituye `ciclosAcademicos`/`CICLO_VIGENTE`; reparar no destructivo; endpoints de datos con (instancia, ciclo); editor del esquema en Config.
+- Verificado: `npm test` 115/115 con lint; navegador 33/33 con Chromium `chromium_headless_shell-1243`.
+- Menores aceptados: `?ciclo=2026-II` sin prefijo «Ciclo» cae en el ciclo activo; Restaurar exige raíz con `CFG - Catálogos`; reparar con raíz incompleta y esquema inválido escribe la raíz antes de rechazar.
+- Riesgo: cada endpoint de datos abre también `Empiria_Instancia` (medir en Apps Script).
+- Pendiente: CA22 en Apps Script real (`npm run subir`, con confirmación de Piero): raíz nueva → ciclo 2026-II → 7 vistas sin errores → añadir columna en Config → Guardar y aplicar → aparece en R- y DB-. Después, fase 3 (`docs/plan-entrega-final.md`).
+
 # Estado vigente — fase 1 de calidad (2026-12-06)
 
 - Fase 1 cerrada en `feat/calidad`: ESLint 10 + clasp 3.4 + `src/appsscript.json`; sin login ni demo (fixtures en `tests/fixtures/`); multipágina por URL (instancia/vista/ciclo; `src/comun`, `vistas/partes`, scripts por vista).
