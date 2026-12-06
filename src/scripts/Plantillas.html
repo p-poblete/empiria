@@ -1,0 +1,118 @@
+<!-- Script de la página Plantillas (CU-003): tarjetas del catálogo y creación de plantillas. -->
+<script>
+  // INICIO: Módulo de plantillas
+  var filtroPlantillasActual = 'todas';
+
+  // La invoca x-effect de #lista-plantillas cada vez que cambia el catálogo del store.
+  function renderizarPlantillas(plantillas) {
+    var contenedor = document.getElementById('lista-plantillas');
+    var vacio = document.getElementById('plantillas-vacio');
+
+    var filtradas = plantillas;
+    if (filtroPlantillasActual === 'disponible') {
+      filtradas = plantillas.filter(function(p) { return p.estado === 'disponible'; });
+    } else if (filtroPlantillasActual === 'en_uso') {
+      filtradas = plantillas.filter(function(p) { return p.estado === 'en_uso'; });
+    }
+
+    if (filtradas.length === 0) {
+      contenedor.innerHTML = '';
+      vacio.classList.remove('hidden');
+      return;
+    }
+
+    vacio.classList.add('hidden');
+    contenedor.innerHTML = filtradas.map(function(p) {
+      var badgeEstado = p.estado === 'disponible'
+        ? '<span class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">DISPONIBLE</span>'
+        : '<span class="bg-sky-500/20 border border-sky-400/40 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">EN USO</span>';
+
+      var cicloInfo = p.cicloAsociado
+        ? '<span class="text-xs text-slate-500">Usada en <span class="text-blue-700 font-semibold">' + escaparHtml(p.cicloAsociado) + '</span></span>'
+        : '<span class="text-xs text-slate-500">Aún no asignada</span>';
+
+      return '<div class="plantilla-card glass-card rounded-2xl p-5 border border-slate-200 fade-in">' +
+        '<div class="flex items-start justify-between mb-3">' +
+          '<div class="flex items-start space-x-3">' +
+            '<div class="w-11 h-11 bg-emerald-500/20 border border-emerald-400/40 text-emerald-700 rounded-xl flex items-center justify-center text-lg shrink-0">' +
+              '<i class="fa-solid fa-file-excel"></i>' +
+            '</div>' +
+            '<div class="min-w-0">' +
+              '<h3 class="text-sm font-bold text-slate-900 truncate">' + escaparHtml(p.nombre + p.extension) + '</h3>' +
+              '<p class="text-xs text-slate-500 mt-0.5">Subida: ' + escaparHtml(p.fechaSubida) + ' · ' + escaparHtml(p.numHojas) + ' hojas</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="shrink-0 ml-2">' + badgeEstado + '</div>' +
+        '</div>' +
+        '<div class="mb-3">' + cicloInfo + '</div>' +
+        '<div class="flex items-center gap-2 pt-2 border-t border-slate-200">' +
+          '<a href="' + escaparHtml(p.urlSheets) + '" target="_blank" rel="noopener noreferrer" class="flex-1 bg-slate-50 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-2 rounded-lg border border-slate-200 transition-all flex items-center justify-center space-x-1.5">' +
+            '<i class="fa-solid fa-arrow-up-right-from-square"></i><span>Abrir en Sheets</span>' +
+          '</a>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function filtrarPlantillas(filtro) {
+    filtroPlantillasActual = filtro;
+    document.querySelectorAll('[data-filtro]').forEach(function(btn) { btn.classList.remove('active'); });
+    var activeBtn = document.querySelector('[data-filtro="' + filtro + '"]');
+    if (activeBtn) activeBtn.classList.add('active');
+    renderizarPlantillas(Alpine.store('tareas').plantillas);
+  }
+
+  function abrirModalCrearPlantilla() {
+    document.getElementById('modal-crear-plantilla').classList.remove('hidden');
+    document.getElementById('form-crear-plantilla').reset();
+    document.getElementById('input-nombre-plantilla').focus();
+  }
+
+  function cerrarModalCrearPlantilla() {
+    document.getElementById('modal-crear-plantilla').classList.add('hidden');
+    document.getElementById('form-crear-plantilla').reset();
+    marcarErrorNombre(false);
+  }
+
+  var creandoPlantilla = false;
+  async function crearPlantilla(e) {
+    e.preventDefault();
+    if (creandoPlantilla) return;
+    marcarErrorNombre(false);
+
+    var nombre = document.getElementById('input-nombre-plantilla').value.trim();
+    var descripcion = document.getElementById('input-descripcion-plantilla').value.trim();
+
+    if (!nombre) { marcarErrorNombre(true); alert('El nombre es obligatorio.'); return; }
+
+    var yaExiste = Alpine.store('tareas').plantillas.some(function(p) { return p.nombre.toLowerCase() === nombre.toLowerCase(); });
+    if (yaExiste) { marcarErrorNombre(true); alert('Ya existe una plantilla con ese nombre.'); return; }
+
+    creandoPlantilla = true;
+    // Se abre antes del await para que el bloqueador de ventanas emergentes no la impida.
+    var ventana = window.open('', '_blank');
+    try {
+      var creada = await llamarServidor('crearPlantillaInstancia', [nombre, descripcion]);
+      cerrarModalCrearPlantilla();
+      if (ventana && creada && /^https:\/\/docs\.google\.com\//.test(creada.urlSheets)) { ventana.opener = null; ventana.location.href = creada.urlSheets; }
+      else if (ventana) ventana.close();
+      await Alpine.store('tareas').cargarPlantillas(true);
+    } catch (error) {
+      if (ventana) ventana.close();
+      marcarErrorNombre(true);
+      alert(String(error && error.message || error).replace(/^(?:\w+: )?(VALIDACION|PERMISO):\s*/, ''));
+    } finally {
+      creandoPlantilla = false;
+    }
+  }
+
+  // FIN: Módulo de plantillas
+
+  function marcarErrorNombre(error) {
+    var campo = document.getElementById('input-nombre-plantilla');
+    campo.classList.toggle('input-error', error);
+    if (error) campo.focus();
+  }
+
+  document.addEventListener('alpine:initialized', function() { Alpine.store('tareas').cargarPlantillas(); });
+</script>

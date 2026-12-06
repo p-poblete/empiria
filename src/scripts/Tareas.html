@@ -1,0 +1,512 @@
+<!-- Script de la página Tareas (CU-002): formulario, publicación simulada, transacciones y  -->
+<!-- flujos alternativos. Los pasos referenciados corresponden al flujo básico y a los flujos -->
+<!-- alternativos de GCC_Empiria_CU-002. Las condiciones de prueba vienen de                  -->
+<!-- vistas/partes/CondicionesPrueba (fase 3 las retira).                                      -->
+<script>
+  // INICIO: Arranque de la página
+  // También lo invoca FA-020 (simularReinicioConColgada) como «nueva sesión»: no registra listeners.
+  function iniciarApp() {
+    // FA-020: antes de continuar, las transacciones colgadas por un cierre
+    // inesperado se marcan como Fallido y quedan registradas en auditoría.
+    rescatarTransaccionesColgadas();
+    Alpine.store('tareas').cargarPlantillas();
+    Alpine.store('tareas').cargarContexto();
+    // FA-003 de CU-002 (paso 4): sin ciclo activo se informa y se redirige a Ciclos.
+    if (estaConPrueba('sinCicloActivo')) avisar('No existe un ciclo académico activo. Active un ciclo antes de continuar.', 'Aceptar', irACiclos);
+  }
+  document.addEventListener('alpine:initialized', iniciarApp);
+
+  function irACiclos() { window.top.location.href = urlVista('ciclo'); }
+
+  // Salir de la página (navegar o cambiar de ciclo) durante una publicación pide confirmación.
+  window.addEventListener('beforeunload', function(event) {
+    if (Alpine.store('tareas').publicando) event.preventDefault();
+  });
+  // FIN: Arranque de la página
+
+  // INICIO: Control del formulario de tarea
+  // Espera simulada de la publicación en curso (pasos 35 a 38 y reintentos de FA-016).
+  var temporizadorTarea = null;
+
+  async function toggleFormTarea(show) {
+    var tareas = Alpine.store('tareas');
+    if (tareas.publicando || tareas.cancelando) return;
+    if (show && !tareas.cargadas) {
+      await tareas.cargarPlantillas();
+      if (tareas.errorPlantillas || tareas.cargandoPlantillas) return;
+    }
+    if (show && Alpine.store('ciclo').cerrado) {
+      alert('No se puede asignar tareas en un ciclo cerrado. Seleccione el ciclo activo.');
+      return;
+    }
+    // FA-003 y FA-005 a FA-009: condiciones de prueba y precondiciones de clase,
+    // plantilla, Drive y estudiantes (pasos 10 a 16).
+    if (show && !validarCondicionesTarea()) return;
+    document.getElementById('form-asignar-tarea').classList.toggle('hidden', !show);
+    document.getElementById('placeholder-tareas').classList.toggle('hidden', !!show);
+  }
+
+  // FA-003 + precondiciones: controles al abrir el formulario.
+  function validarCondicionesTarea() {
+    if (estaConPrueba('sinCicloActivo')) {
+      avisar('No existe un ciclo académico activo. Active un ciclo antes de continuar.', 'Aceptar', irACiclos);
+      return false;
+    }
+    return validarPrecondicionesTarea();
+  }
+
+  function cancelarFormulario() {
+    if (transaccionPublicacionId) return;
+    clearTimeout(temporizadorTarea);
+    // FA-013/RN-002-08: si había una publicación en proceso, su transacción queda Cancelada.
+    marcarCancelacionFormulario();
+    Alpine.store('tareas').reiniciarFormulario();
+    Alpine.store('tareas').errorPublicacion = '';
+    limpiarErrores();
+    resetearBotonCrear();
+    toggleFormTarea(false);
+  }
+
+  function setBotonCreando(creando) {
+    Alpine.store('tareas').publicando = creando;
+  }
+
+  function resetearBotonCrear() { setBotonCreando(false); }
+
+  function limpiarErrores() {
+    document.querySelectorAll('.input-error').forEach(function(el) { el.classList.remove('input-error'); });
+  }
+
+  function marcarError(elementId) {
+    var el = document.getElementById(elementId);
+    if (el) {
+      el.classList.add('input-error');
+      el.focus();
+    }
+  }
+
+  function esFechaFutura(fechaStr, horaStr) {
+    if (!fechaStr) return false;
+    var ahora = new Date();
+    var fechaHora = new Date(fechaStr + 'T' + (horaStr || '00:00'));
+    return fechaHora > ahora;
+  }
+
+  function validarRangoHojas(plantillaId) {
+    var plantilla = Alpine.store('tareas').plantillas.find(function(p) { return p.id === plantillaId; });
+    var hojas = plantilla && Array.isArray(plantilla.hojas) ? plantilla.hojas : [];
+    var inicio = document.getElementById('input-hoja-inicial').value.trim();
+    var fin = document.getElementById('input-hoja-final').value.trim();
+    var indiceInicio = hojas.indexOf(inicio);
+    var indiceFin = hojas.indexOf(fin);
+    if (indiceInicio === -1 || indiceFin === -1 || indiceInicio > indiceFin) {
+      marcarError(indiceInicio === -1 || indiceInicio > indiceFin ? 'input-hoja-inicial' : 'input-hoja-final');
+      alert('El rango de hojas no es válido para la plantilla seleccionada.');
+      return false;
+    }
+    return true;
+  }
+
+  function crearTarea(e) {
+    e.preventDefault();
+    if (Alpine.store('tareas').publicando || Alpine.store('tareas').cargandoPlantillas) return;
+    limpiarErrores();
+
+    var titulo = document.getElementById('input-titulo').value.trim();
+    var descripcion = document.getElementById('input-descripcion').value.trim();
+    var fecha = document.getElementById('input-fecha').value;
+    var hora = document.getElementById('input-hora').value;
+    var plantillaId = document.getElementById('input-plantilla').value;
+
+    if (!titulo) { marcarError('input-titulo'); alert('El título de la actividad es obligatorio.'); return; }
+    if (!descripcion) { marcarError('input-descripcion'); alert('La descripción de la actividad es obligatoria.'); return; }
+    if (!esFechaFutura(fecha, hora)) { marcarError('input-fecha'); alert('La fecha y hora de entrega deben ser posteriores a la fecha y hora actuales.'); return; }
+    // FA-010, paso 28: la entrega no puede exceder la fecha de fin del ciclo seleccionado.
+    if (excedeFinCicloEntrega(fecha, hora)) { marcarError('input-fecha'); alert('La fecha y hora de entrega no pueden exceder la fecha de fin del ciclo seleccionado.'); return; }
+    if (!plantillaId) { marcarError('input-plantilla'); alert('Debe seleccionar una plantilla base.'); return; }
+    if (!validarRangoHojas(plantillaId)) return;
+
+    var ciclo = Alpine.store('ciclo').actual;
+
+    // FA-011 (paso 31): control de título duplicado en la clase del ciclo seleccionado.
+    if (existeTareaMismoNombre(ciclo, titulo)) {
+      marcarError('input-titulo');
+      alert('Ya existe una tarea con el mismo nombre en esta clase. Modifique el título de la actividad antes de continuar.');
+      return;
+    }
+
+    iniciarPublicacion({ titulo: titulo, descripcion: descripcion, fecha: fecha, hora: hora, plantillaId: plantillaId, ciclo: ciclo, hojaInicial: Alpine.store('tareas').formulario.hojaInicial.trim(), hojaFinal: Alpine.store('tareas').formulario.hojaFinal.trim() });
+  }
+
+  // Pasos 32 a 34; FA-018 («Reintentar») regresa a este punto.
+  function iniciarPublicacion(datos) {
+    // FA-012 (paso 32): no puede existir otra publicación en curso para el mismo ciclo.
+    if (hayPublicacionEnCurso(datos.ciclo)) {
+      alert('Ya existe una publicación en curso. Espere a que finalice antes de iniciar una nueva.');
+      return;
+    }
+    Alpine.store('tareas').errorPublicacion = '';
+    datos.idOperacion = datos.idOperacion || 'op-' + crypto.randomUUID();
+    setBotonCreando(true); // paso 33
+    var transaccion = iniciarTransaccion(datos.ciclo, datos.titulo, datos.plantillaId); // paso 34
+    transaccion.datos = datos;
+    // Pasos 35 a 42, con FA-014 a FA-019 ante cancelación o fallo.
+    procesarPublicacion(transaccion, datos);
+  }
+
+  function cerrarModalExito() { document.getElementById('modal-exito').classList.add('hidden'); }
+
+  // Pasos 44 y 45: «Aceptar» cierra el modal, limpia y oculta el formulario.
+  function aceptarModalExito() {
+    cerrarModalExito();
+    cancelarFormulario();
+  }
+  // FIN: Control del formulario de tarea
+
+
+  // INICIO: Modelo simulado del entorno de Google Classroom
+  // El entorno de Classroom no se consulta en vivo: las clases, fechas de fin y tareas
+  // salen del contexto de la instancia (CA10, Alpine.store('tareas').contexto).
+
+  // Transacciones y auditoría del sistema (RN-002-05, RN-002-07).
+  var transaccionesEmpiria = [];
+  var auditoriaEmpiria = [];
+
+  // Identificador de la transacción en curso (En Proceso) en esta sesión.
+  var transaccionPublicacionId = null;
+
+  // Esperas progresivas para los reintentos por cuota excedida (FA-016).
+  var ESPERAS_REINTENTO_CLASSROOM = [600, 1800, 4200];
+  // FIN: Modelo simulado del entorno de Google Classroom
+
+  // INICIO: FA-010 (paso 28) y modelo de fechas de ciclo
+  function fechaFinCicloSimulada(ciclo) {
+    var c = Alpine.store('tareas').contexto.ciclos.find(function(x) { return x.nombre === ciclo; });
+    return c && c.fechaFin || null;
+  }
+
+  function excedeFinCicloEntrega(fechaStr, horaStr) {
+    var fin = fechaFinCicloSimulada(Alpine.store('ciclo').actual);
+    if (!fin || !fechaStr) return false;
+    // El límite del ciclo se interpreta como el final del día de su fecha de fin.
+    var entrega = new Date(fechaStr + 'T' + (horaStr || '23:59'));
+    var limite = new Date(fin + 'T23:59');
+    return entrega > limite;
+  }
+  // FIN: FA-010 (paso 28) y modelo de fechas de ciclo
+
+  // INICIO: FA-005 a FA-009 · Validaciones previas al abrir el formulario (pasos 10 a 16)
+  // El modelo simulado se ajusta dinámicamente a las condiciones de prueba activas.
+  function claseCicloSimulada(ciclo) {
+    // FA-005: el ciclo puede carecer de clase de Classroom (Condición: FA-005).
+    if (estaConPrueba('sinClase')) return null;
+    var clase = Alpine.store('tareas').contexto.clases[ciclo];
+    return clase || null;
+  }
+
+  function estudiantesClaseSimulados(clase) {
+    // FA-009: la clase puede carecer de estudiantes asignados (Condición: FA-009).
+    if (estaConPrueba('sinEstudiantes')) return [];
+    return clase.estudiantes;
+  }
+
+  // Existencia en Drive simulada: la plantilla debe registrar un enlace de Google Sheets.
+  function urlPlantillaSimulada(plantilla) {
+    // FA-007: la plantilla puede no existir en Google Drive (Condición: FA-007).
+    if (estaConPrueba('archivoDrive')) return '';
+    return plantilla && typeof plantilla.urlSheets === 'string' && /^https:\/\/docs\.google\.com\//.test(plantilla.urlSheets) ? plantilla.urlSheets : '';
+  }
+
+  // Accesibilidad simulada para Classroom: una plantilla puede marcarse con
+  // listaParaClassroom: false para representar restricciones de acceso (FA-008).
+  function plantillaAccesibleClassroomSimulada(plantilla) {
+    // FA-008: la plantilla puede no ser accesible para Classroom (Condición: FA-008 de CU-002).
+    if (estaConPrueba('restringida')) return false;
+    if (!plantilla) return false;
+    return plantilla.listaParaClassroom === false ? false : true;
+  }
+
+  // Devuelve false y comunica el mensaje documentado si el ciclo no cumple las
+  // precondiciones del flujo básico. No altera el ciclo activo del prototipo.
+  function validarPrecondicionesTarea() {
+    var ciclo = Alpine.store('ciclo').actual;
+
+    if (Alpine.store('tareas').errorContexto) {
+      alert('No se pudo leer el contexto de la instancia. ' + Alpine.store('tareas').errorContexto);
+      return false;
+    }
+
+    // FA-005 (paso 11): el ciclo debe tener clase de Classroom registrada.
+    var clase = claseCicloSimulada(ciclo);
+    if (!clase) {
+      alert('El ciclo seleccionado no tiene una clase de Google Classroom asociada. Configure la clase antes de continuar.');
+      return false;
+    }
+
+    // FA-006 (paso 12): el ciclo debe tener una plantilla asociada o asociable.
+    // En el prototipo la asociación ocurre al publicar (cicloAsociado), por lo que
+    // también cuentan las plantillas disponibles para el ciclo.
+    // Condición: FA-006, el ciclo puede carecer de plantilla base.
+    if (estaConPrueba('sinPlantilla')) {
+      alert('El ciclo seleccionado no tiene una plantilla base asociada. Configure una plantilla antes de continuar.');
+      return false;
+    }
+    var catalogo = Alpine.store('tareas').plantillas;
+    var asociable = catalogo.some(function(p) { return p.estado === 'disponible' || (p.estado === 'en_uso' && p.cicloAsociado === ciclo); });
+    if (!asociable) {
+      alert('El ciclo seleccionado no tiene una plantilla base asociada. Configure una plantilla antes de continuar.');
+      return false;
+    }
+
+    // FA-007 (paso 13) y FA-008 (paso 14): existencia y accesibilidad de la plantilla.
+    var plantilla = catalogo.filter(function(p) { return p.estado === 'disponible'; })[0] || catalogo[0];
+    if (!urlPlantillaSimulada(plantilla)) {
+      alert('La plantilla base asociada al ciclo no existe en Google Drive. Verifique el enlace del archivo.');
+      return false;
+    }
+    if (!plantillaAccesibleClassroomSimulada(plantilla)) {
+      alert('La plantilla base no es accesible para Google Classroom. Verifique los permisos del archivo en Google Drive.');
+      return false;
+    }
+
+    // FA-009 (paso 16): la clase debe tener al menos un estudiante asignado.
+    var estudiantes = estudiantesClaseSimulados(clase);
+    if (!Array.isArray(estudiantes) || !estudiantes.length) {
+      alert('La clase de Google Classroom del ciclo seleccionado no tiene estudiantes asignados. Asigne investigadores a la clase antes de continuar.');
+      return false;
+    }
+    return true;
+  }
+  // FIN: FA-005 a FA-009 · Validaciones previas al abrir el formulario
+
+  // INICIO: Transacciones y auditoría (pasos 34, 40, 41 · RN-002-05 y RN-002-07)
+  // Responsable: la cuenta de Google que abre la aplicación (CA6).
+  var RESPONSABLE_SESION = datosServidor.usuario.correo || 'Cuenta de Google';
+
+  // Paso 41: marca temporal, ciclo, responsable e identificador de la tarea.
+  function registrarAuditoria(tipo, mensaje, ciclo, idTarea) {
+    auditoriaEmpiria.push({ tipo: tipo, mensaje: mensaje, ciclo: ciclo || '', responsable: RESPONSABLE_SESION, tarea: idTarea || null, fecha: new Date().toISOString() });
+  }
+
+  function iniciarTransaccion(ciclo, titulo, plantillaId) {
+    var transaccion = {
+      id: 'TX-' + Date.now() + '-' + (transaccionesEmpiria.length + 1),
+      ciclo: ciclo, titulo: titulo, plantilla: plantillaId,
+      estado: 'En Proceso', fechaInicio: new Date().toISOString()
+    };
+    transaccionesEmpiria.push(transaccion);
+    transaccionPublicacionId = transaccion.id;
+    return transaccion;
+  }
+
+  function finalizarTransaccion(id, estado, idTarea) {
+    var transaccion = transaccionesEmpiria.find(function(t) { return t.id === id; });
+    if (!transaccion) return null;
+    transaccion.estado = estado;
+    transaccion.fechaFin = new Date().toISOString();
+    if (idTarea) transaccion.idTarea = idTarea;
+    if (transaccionPublicacionId === id) transaccionPublicacionId = null;
+    return transaccion;
+  }
+
+  // FA-012 (paso 32): existe otra publicación en curso para el ciclo seleccionado.
+  function hayPublicacionEnCurso(ciclo) {
+    // Condición: FA-012, otra sesión mantiene una publicación en curso.
+    if (estaConPrueba('publicacionAjena')) return true;
+    return transaccionesEmpiria.some(function(t) { return t.estado === 'En Proceso' && t.ciclo === ciclo; });
+  }
+  // FIN: Transacciones y auditoría
+
+  // INICIO: FA-011 · Registro de tareas de la sesión y control de título duplicado
+  function existeTareaMismoNombre(ciclo, titulo) {
+    // Coincidencia exacta del nombre, igual que el control de Classroom.
+    return Alpine.store('tareas').contexto.tareas.some(function(t) { return t.estado === 'Completado' && t.ciclo === ciclo && t.titulo === titulo; });
+  }
+  // FIN: FA-011 · Título duplicado
+
+  // INICIO: FA-015 a FA-018 · Clasificación de errores y publicación con reintentos
+  function clasificarErrorClassroom(error) {
+    var texto = String((error && (error.message || String(error))) || '');
+    if (/VALIDACION|DUPLICADO/.test(texto)) return { tipo: 'Validación', mensaje: texto };
+    if (/PERMISOS|PERMISSION|FORBIDDEN|403/i.test(texto)) return { tipo: 'Permisos', mensaje: 'Error de permisos. Asegúrese de tener el rol de Profesor en la clase de Google Classroom.' };
+    if (/CUOTA|QUOTA|RATE|429|EXCEEDED/i.test(texto)) return { tipo: 'Cuota', mensaje: 'El servicio de Google Classroom no está disponible en este momento. Intente nuevamente en unos minutos.', reintentar: true };
+    if (/ADJUNTO|ATTACH|DRIVE/i.test(texto)) return { tipo: 'Adjunto', mensaje: 'No se pudo adjuntar la plantilla base a la tarea. Verifique los permisos del archivo e intente nuevamente.' };
+    return { tipo: 'Conexión', mensaje: 'Error de conexión con los servicios de Google. Verifique su conexión e intente nuevamente.' };
+  }
+
+  // Simulación de la API de Classroom: responde con el fallo elegido en el panel de
+  // condiciones (FA-015 a FA-018). Punto de integración: sustituir estas dos funciones
+  // por las llamadas reales; la clasificación de errores y los reintentos ya están cableados.
+  function comportamientoClassroom() {
+    return condicionComportamientoClassroom();
+  }
+
+  // Comunicación del fallo (FA-015, FA-017, FA-018): auditoría, reversión de la tarea
+  // parcial, transacción Fallido, botón habilitado y mensaje documentado.
+  function fallarTransaccion(clasificado, transaccion, datos) {
+    Alpine.store('tareas').errorPublicacion = clasificado.mensaje;
+    registrarAuditoria(clasificado.tipo, clasificado.mensaje, datos.ciclo, transaccion.idTarea || null);
+    // FA-017 paso 3: la tarea creada sin adjunto se elimina de Classroom.
+    if (transaccion.idTarea) {
+      registrarAuditoria('Reversión', 'Se eliminó la tarea parcial ' + transaccion.idTarea + ' de Classroom.', datos.ciclo, transaccion.idTarea);
+      transaccion.idTarea = null;
+    }
+    finalizarTransaccion(transaccion.id, 'Fallido');
+    resetearBotonCrear();
+    // FA-018 pasos 6 y 7: «Reintentar» regresa al paso 32 con los mismos datos.
+    if (clasificado.tipo === 'Conexión') {
+      avisar(clasificado.mensaje, 'Reintentar', function() { iniciarPublicacion(datos); });
+      return;
+    }
+    alert(clasificado.mensaje);
+  }
+
+  async function procesarPublicacion(transaccion, datos) {
+    if (transaccion.estado !== 'En Proceso') return;
+    if (consumirPrueba('sesionProceso')) {
+      finalizarTransaccion(transaccion.id, 'Fallido');
+      registrarAuditoria('Sesión', 'La sesión expiró antes del envío al servidor. No se creó la tarea.', datos.ciclo);
+      resetearBotonCrear();
+      sesionExpirada();
+      return;
+    }
+    transaccion.esperandoReintento = false;
+    transaccion.enVuelo = true;
+    try {
+      var respuesta = await llamarServidor('publicarActividadDemo', [datos, { comportamiento: comportamientoClassroom() }]);
+      transaccion.respuestaPendiente = { respuesta: respuesta };
+    } catch (error) {
+      transaccion.respuestaPendiente = { error: error };
+    }
+    transaccion.enVuelo = false;
+    resolverRespuestaPublicacion(transaccion, datos);
+  }
+
+  function resolverRespuestaPublicacion(transaccion, datos) {
+    // Una respuesta tardía no puede confirmar una operación cancelada. Si hay
+    // cancelación pendiente, esperamos su confirmación antes de presentar el éxito.
+    if (transaccion.estado !== 'En Proceso' || Alpine.store('tareas').cancelando || !transaccion.respuestaPendiente) return;
+    var pendiente = transaccion.respuestaPendiente;
+    transaccion.respuestaPendiente = null;
+    if (!pendiente.error && (!pendiente.respuesta || pendiente.respuesta.idOperacion !== datos.idOperacion || ['Completado', 'Cancelado'].indexOf(pendiente.respuesta.estado) === -1 || pendiente.respuesta.estado === 'Completado' && !pendiente.respuesta.idTarea)) pendiente.error = new Error('Respuesta de publicación inválida.');
+    if (pendiente.error) {
+      var clasificado = clasificarErrorClassroom(pendiente.error);
+      if (clasificado.reintentar && (transaccion.intentos || 0) < 3) {
+        transaccion.intentos = (transaccion.intentos || 0) + 1;
+        registrarAuditoria('Cuota', 'Reintento ' + transaccion.intentos + ' de 3 por cuota excedida.', datos.ciclo);
+        transaccion.esperandoReintento = true;
+        temporizadorTarea = setTimeout(function() { procesarPublicacion(transaccion, datos); }, ESPERAS_REINTENTO_CLASSROOM[transaccion.intentos - 1]);
+        return;
+      }
+      fallarTransaccion(clasificado, transaccion, datos);
+      return;
+    }
+    if (pendiente.respuesta.estado === 'Cancelado') {
+      finalizarTransaccion(transaccion.id, 'Cancelado');
+      resetearBotonCrear();
+      return;
+    }
+    transaccion.idTarea = pendiente.respuesta.idTarea;
+    completarPublicacionTransaccion(transaccion, datos);
+  }
+  // FIN: FA-015 a FA-018 · Clasificación de errores y publicación con reintentos
+
+  // INICIO: Confirmación de la publicación (pasos 39 a 45 del flujo básico)
+  // Consolida la lógica de éxito previa del módulo Tareas.
+  function completarPublicacionTransaccion(transaccion, datos) {
+    // CA12: «en uso» y el duplicado salen de la BD de la instancia (RN-002-09).
+    Alpine.store('tareas').recargarTrasOperacion();
+    finalizarTransaccion(transaccion.id, 'Completado', transaccion.idTarea); // paso 40
+    registrarAuditoria('Publicación', 'Tarea "' + datos.titulo + '" publicada en Classroom para ' + datos.ciclo + '.', datos.ciclo, transaccion.idTarea); // paso 41
+
+    // Paso 42; el formulario se limpia y oculta al pulsar «Aceptar» (paso 45).
+    document.getElementById('mensaje-exito-detalle').innerText = 'La actividad “' + datos.titulo + '” se registró en la simulación de Apps Script. ID: ' + transaccion.idTarea + '. No se publicó en Classroom.';
+    document.getElementById('modal-exito').classList.remove('hidden');
+    setBotonCreando(false);
+  }
+  // FIN: Confirmación de la publicación
+
+  // INICIO: FA-014 · Cancelación de la publicación en curso
+  // Detiene la publicación activa, revierte la tarea parcial si existiera y deja
+  // la transacción en estado Cancelado (pasos 2 a 7).
+  async function marcarCancelacionPublicacion() {
+    if (transaccionPublicacionId == null) return true;
+    var tareas = Alpine.store('tareas');
+    if (tareas.cancelando) return false;
+    clearTimeout(temporizadorTarea);
+    var transaccion = transaccionesEmpiria.find(function(t) { return t.id === transaccionPublicacionId; });
+    if (!transaccion.datos) { finalizarTransaccion(transaccion.id, 'Cancelado'); resetearBotonCrear(); return true; }
+    tareas.cancelando = true;
+    try {
+      var respuesta = await llamarServidor('cancelarActividadDemo', [transaccion.datos.idOperacion]);
+      if (!respuesta || respuesta.idOperacion !== transaccion.datos.idOperacion || respuesta.estado !== 'Cancelado') throw new Error('Cancelación no confirmada.');
+      Alpine.store('tareas').recargarTrasOperacion();
+      finalizarTransaccion(transaccion.id, 'Cancelado');
+      registrarAuditoria('Cancelación', 'Cancelación y reversión de la simulación confirmadas por Apps Script.', transaccion.ciclo);
+      tareas.errorPublicacion = '';
+      resetearBotonCrear();
+      return true;
+    } catch (error) {
+      tareas.errorPublicacion = 'No se pudo confirmar la cancelación. Puede reintentar Cancelar publicación. ' + String(error.message || error);
+      return false;
+    } finally {
+      tareas.cancelando = false;
+      if (transaccion.estado === 'En Proceso') {
+        var teniaRespuesta = !!transaccion.respuestaPendiente;
+        resolverRespuestaPublicacion(transaccion, transaccion.datos);
+        // Si se interrumpió una espera por cuota y no había petición en vuelo,
+        // deja disponible el envío con el mismo identificador para reintentar.
+        if (!teniaRespuesta && transaccion.esperandoReintento && !transaccion.enVuelo && transaccion.estado === 'En Proceso') {
+          temporizadorTarea = setTimeout(function() { procesarPublicacion(transaccion, transaccion.datos); }, 600);
+        }
+      }
+    }
+  }
+
+  async function cancelarPublicacionEnCurso() {
+    if (await marcarCancelacionPublicacion()) {
+      cancelarFormulario();
+    }
+  }
+
+  // FIN: FA-014 · Cancelación de la publicación en curso
+
+  // INICIO: RN-002-08 · Cancelación del formulario antes de publicar (FA-013)
+  // La cancelación del formulario durante una publicación activa deja la transacción
+  // en Cancelado, sin mostrar mensajes adicionales al FA-014.
+  function marcarCancelacionFormulario() {
+    if (transaccionPublicacionId == null) return;
+    return marcarCancelacionPublicacion();
+  }
+  // FIN: RN-002-08 · Cancelación del formulario antes de publicar
+
+  // INICIO: FA-020 · Rescate de transacciones colgadas al iniciar sesión
+  // Una transacción en En Proceso con más de treinta minutos se marca como Fallido,
+  // se registra el incidente en auditoría y la sesión continúa con normalidad.
+  function rescatarTransaccionesColgadas() {
+    var ahora = Date.now();
+    transaccionesEmpiria.forEach(function(transaccion) {
+      if (transaccion.estado !== 'En Proceso') return;
+      var antiguedad = ahora - new Date(transaccion.fechaInicio).getTime();
+      if (antiguedad > 30 * 60 * 1000) {
+        transaccion.estado = 'Fallido';
+        transaccion.fechaFin = new Date().toISOString();
+        registrarAuditoria('Transacción Colgada', 'La transacción ' + transaccion.id + ' superó los treinta minutos en En Proceso y se marcó como Fallido.', transaccion.ciclo, transaccion.idTarea || null);
+        if (transaccionPublicacionId === transaccion.id) transaccionPublicacionId = null;
+      }
+    });
+  }
+  // FIN: FA-020 · Rescate de transacciones colgadas
+
+  // INICIO: FA-020 · Simulación de cierre inesperado con transacción colgada
+  function simularReinicioConColgada() {
+    var colgada = iniciarTransaccion(Alpine.store('ciclo').vigente, 'Actividad suspendida por el cierre', 'simulada');
+    // La transacción tenía más de treinta minutos al producirse el cierre inesperado.
+    colgada.fechaInicio = new Date(Date.now() - 35 * 60 * 1000).toISOString();
+    avisar('Se simuló una transacción en En Proceso de hace 35 minutos y el cierre inesperado del navegador. Pulsa Reiniciar para acceder con una nueva sesión: el sistema rescatará la transacción y el flujo continuará con normalidad.', 'Reiniciar', function() {
+      iniciarApp();
+      avisar('La transacción colgada quedó en estado Fallido y registrada en la auditoría con el tipo «Transacción Colgada». La nueva sesión continúa con normalidad (FA-020).', 'Terminar');
+    });
+  }
+  // FIN: FA-020 · Simulación
+</script>

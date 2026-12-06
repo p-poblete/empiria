@@ -198,7 +198,7 @@ function completarEstructuraInstancia_(carpeta) {
 
 function bloquearInstancia_() {
   var bloqueo = LockService.getUserLock();
-  try { bloqueo.waitLock(30000); } catch (e) { throw new Error('INSTANCIA: operación en curso'); }
+  try { bloqueo.waitLock(30000); } catch (e) { throw new Error('INSTANCIA: operación en curso', { cause: e }); }
   return bloqueo;
 }
 
@@ -209,19 +209,15 @@ function respuestaInstancia_(id) {
   return r;
 }
 
-// Público (Config). Con `sembrar === true` escribe los datos de ejemplo (IDs DEMO-) en la BD de la instancia.
-function crearInstancia(nombre, sembrar) {
+// Público (Config).
+function crearInstancia(nombre) {
   var limpio = String(nombre == null ? '' : nombre).trim();
   if (limpio.length < 1 || limpio.length > 80) throw new Error('INSTANCIA: el nombre debe tener entre 1 y 80 caracteres');
   var bloqueo = bloquearInstancia_();
   try {
     var carpeta = DriveApp.getRootFolder().createFolder('Empiria · ' + limpio);
     try { completarEstructuraInstancia_(carpeta); }
-    catch (e) { throw new Error('INSTANCIA: la creación se interrumpió (' + (e && e.message ? e.message : e) + '). Abre Config con la carpeta ' + carpeta.getId() + ' y usa «Generar lo que falta»'); }
-    if (sembrar === true) {
-      try { sembrarEjemploInstancia_(archivosHojaPorNombre_(carpeta, NOMBRE_BD_INSTANCIA_)[0]); }
-      catch (e) { throw new Error('INSTANCIA: la instancia se creó pero no se pudieron sembrar los datos de ejemplo (' + (e && e.message ? e.message : e) + '). Abre Config con la carpeta ' + carpeta.getId()); }
-    }
+    catch (e) { throw new Error('INSTANCIA: la creación se interrumpió (' + (e && e.message ? e.message : e) + '). Abre Config con la carpeta ' + carpeta.getId() + ' y usa «Generar lo que falta»', { cause: e }); }
     return respuestaInstancia_(carpeta.getId());
   } finally {
     bloqueo.releaseLock();
@@ -301,7 +297,7 @@ function abrirElementoInstancia_(instancia, abrir, idElemento) {
   try { return abrir(idElemento); }
   catch (e) {
     olvidarInstancia_(instancia.id);
-    throw new Error('INSTANCIA: no se pudo abrir un archivo de la instancia; vuelve a cargar la página');
+    throw new Error('INSTANCIA: no se pudo abrir un archivo de la instancia; vuelve a cargar la página', { cause: e });
   }
 }
 
@@ -315,59 +311,3 @@ function carpetaInstancia_(instancia, clave) {
 // FIN: Apertura de la instancia
 // FIN: Instancias de Empiria
 
-// INICIO: Datos de ejemplo por instancia (CA20)
-// Convierte los investigadores de BaseDatos.gs en filas DB - … / SYS - … con IDs DEMO-,
-// invirtiendo TABLAS_REPORTE_ para que leerInvestigadoresInstancia_ los devuelva.
-// BASE_DATOS_EMPIRIA solo se usa aquí, al crear la instancia; ningún endpoint lo lee.
-var FUENTE_EJEMPLO_ = 'Ejemplo';
-function filasEjemploInstancia_() {
-  var filas = {};
-  function agregar(tabla, fila) { (filas[tabla] = filas[tabla] || []).push(fila); }
-  var origenes = 0;
-  function origen(persona, tabla, idDestino, ciclo, fecha) {
-    agregar('SYS - Orígenes', { 'ID origen': 'DEMO-O' + (++origenes), 'Tabla destino': tabla, 'ID registro destino': idDestino, 'ID investigador Empiria': persona,
-      'Ciclo de contribución': String(ciclo || '').replace(/^Ciclo /, ''), 'Fecha académica': fecha || '' });
-  }
-  BASE_DATOS_EMPIRIA.investigadores.forEach(function(inv) {
-    var persona = 'DEMO-P' + inv.id, ficha = 'DEMO-F' + inv.id;
-    agregar('SYS - Personas', { 'ID investigador Empiria': persona, 'Nombre de presentación': inv.nombre, 'Correo institucional': inv.correo, 'Estado identidad': 'Verificada' });
-    var fila = { ID: ficha, Fuente: FUENTE_EJEMPLO_, Nombres: inv.nombre, Correo: inv.correo, 'Tipo de dedicación': inv.dedicacion, 'Categoría': inv.categoria,
-      'Carrera profesional': inv.carrera, 'Código RENACYT': inv.renacytCodigo, 'Grupo y nivel RENACYT': inv.renacytGrupo, 'Nivel clasificación RENACYT': inv.renacytNivel,
-      CTIVITAE: inv.ctivitaeUrl, 'Línea de investigación 1': inv.linea1, 'Línea de investigación 2': inv.linea2, 'Línea de investigación 3': inv.linea3 };
-    DIAS_REPORTE_.forEach(function(d) { fila[d[0]] = (inv.dias || []).indexOf(d[1]) >= 0 ? 'Sí' : 'No'; });
-    agregar('DB - Reg. Investigador', fila);
-    origen(persona, 'DB - Reg. Investigador', ficha, '', '');
-    ['publicaciones', 'proyectos', 'eventos'].forEach(function(coleccion) {
-      (inv[coleccion] || []).forEach(function(item) {
-        var nombre = Object.keys(TABLAS_REPORTE_).filter(function(n) {
-          var d = TABLAS_REPORTE_[n];
-          return d.coleccion === coleccion && (!d.fijos.tipo || d.fijos.tipo === item.tipo || (d.fijos.tipo === 'Otro' && ['Journal', 'Conferencia', 'Editor'].indexOf(item.tipo) < 0));
-        })[0];
-        if (!nombre) return;
-        var def = TABLAS_REPORTE_[nombre], id = 'DEMO-' + item.id;
-        var f = { ID: id, Fuente: FUENTE_EJEMPLO_ };
-        if (item.pais === undefined && item.lugar) { var p = String(item.lugar).split(', '); item = Object.assign({}, item, { ciudad: p[0], pais: p[1] || '' }); }
-        Object.keys(def.campos).forEach(function(k) { f[[].concat(def.campos[k])[0]] = item[k]; });
-        Object.keys(def.numeros).forEach(function(k) { f[def.numeros[k]] = item[k]; });
-        Object.keys(def.fechas).forEach(function(k) { f[def.fechas[k]] = item[k] || (k === (def.fechaPrincipal || 'fecha') ? item.fecha : ''); });
-        agregar(nombre, f);
-        origen(persona, nombre, id, item.ciclo, item.fecha);
-      });
-    });
-  });
-  return filas;
-}
-
-// Una sola escritura por pestaña (setValues).
-function sembrarEjemploInstancia_(archivoBd) {
-  var libro = SpreadsheetApp.openById(archivoBd.getId());
-  var filas = filasEjemploInstancia_();
-  pestanasRequeridasInstancia_().bd.forEach(function(def) {
-    var datos = filas[def.nombre];
-    if (!datos) return;
-    var hoja = libro.getSheetByName(def.nombre);
-    var matriz = datos.map(function(f) { return def.columnas.map(function(c) { return f[c] == null ? '' : f[c]; }); });
-    hoja.getRange(hoja.getLastRow() + 1, 1, matriz.length, def.columnas.length).setValues(matriz);
-  });
-}
-// FIN: Datos de ejemplo por instancia

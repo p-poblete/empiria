@@ -153,7 +153,7 @@ function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
       guardarFilaRegistro_(bitacora, ejecucion, ejecucion._fila);
       guardarFilaRegistro_(errores, { 'ID error': Utilities.getUuid(), 'ID ejecución': ejecucion['ID ejecución'], Fecha: new Date(), 'ID archivo copia': contexto.idArchivo, Código: 'RECOLECCION_INTERRUMPIDA', 'Mensaje sin datos personales': 'Revisar ejecución y reintentar; no se eliminaron registros.', 'Estado resolución': 'Pendiente' });
     } catch (errorBitacora) {
-      throw new Error(String(error.message || error) + ' [AUDITORIA_NO_DISPONIBLE]');
+      throw new Error(String(error.message || error) + ' [AUDITORIA_NO_DISPONIBLE]', { cause: errorBitacora });
     }
     throw error;
   } finally {

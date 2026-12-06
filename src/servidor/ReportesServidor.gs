@@ -69,7 +69,7 @@ function leerFilasInstancia_(libro, def) {
     ultima = hoja.getLastRow();
     valores = ultima < 2 ? [] : hoja.getRange(2, 1, ultima - 1, def.columnas.length).getValues();
   } catch (e) {
-    throw new Error('REPOSITORIO: no se pudo leer ' + def.nombre + '.');
+    throw new Error('REPOSITORIO: no se pudo leer ' + def.nombre + '.', { cause: e });
   }
   return valores.filter(function(fila) { return fila.some(function(c) { return c !== '' && c != null; }); }).map(function(fila) {
     var objeto = {};
@@ -98,7 +98,7 @@ function contribucionReporte_(def, fila, id, origen) {
 function leerInvestigadoresInstancia_(abierta) {
   var libro;
   try { libro = SpreadsheetApp.openById(abierta.ids.bd); }
-  catch (e) { olvidarInstancia_(abierta.id); throw new Error('REPOSITORIO: no se pudo abrir la base de datos de la instancia.'); }
+  catch (e) { olvidarInstancia_(abierta.id); throw new Error('REPOSITORIO: no se pudo abrir la base de datos de la instancia.', { cause: e }); }
   var defs = {};
   pestanasRequeridasInstancia_().bd.forEach(function(d) { defs[d.nombre] = d; });
   function leer(nombre) { return leerFilasInstancia_(libro, defs[nombre]); }

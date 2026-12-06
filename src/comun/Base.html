@@ -1,0 +1,180 @@
+<!-- Base común de todas las páginas: datos de doGet, servidor, avisos, tema, barra y ciclo. -->
+<!-- CA10: aviso de instancia no disponible o de solo lectura. -->
+<dialog id="aviso-instancia" class="demo-dialogo" aria-labelledby="aviso-instancia-titulo">
+  <h2 id="aviso-instancia-titulo">Instancia de Empiria</h2><p id="aviso-instancia-mensaje" role="status"></p>
+  <div class="demo-acciones"><button type="button" class="filtro-pill" onclick="this.closest('dialog').close()">Cerrar</button><a id="aviso-instancia-enlace" class="boton-primario" target="_top" href="#">Ir a Configuración</a></div>
+</dialog>
+
+<!-- Aviso genérico con una acción opcional en el botón principal (avisar). -->
+<dialog id="aviso-sistema" class="demo-dialogo" aria-labelledby="aviso-sistema-titulo">
+  <h2 id="aviso-sistema-titulo">Aviso del sistema</h2><p id="aviso-sistema-mensaje" role="status"></p>
+  <div class="demo-acciones"><button type="button" class="filtro-pill" onclick="cerrarAvisoSistema()">Volver</button><button type="button" class="boton-primario" id="aviso-sistema-continuar" onclick="continuarAvisoSistema()">Aceptar</button></div>
+</dialog>
+
+<script>
+  // INICIO: Datos del servidor (CA7b)
+  // doGet los inyecta como JSON; se leen una sola vez.
+  var datosServidor = JSON.parse(document.getElementById('datos-servidor').textContent);
+
+  var TITULOS_VISTA = {
+    inicio: { titulo: 'Panel Principal', subtitulo: 'Vista general y accesos a tu espacio de trabajo.' },
+    ciclo: { titulo: 'Módulo de Ciclos', subtitulo: 'Organización de los periodos de investigación.' },
+    clases: { titulo: 'Módulo de Clases', subtitulo: 'Clases de investigación y vinculación con Google Classroom.' },
+    plantillas: { titulo: 'Módulo de Plantillas Base', subtitulo: 'Documentos base para tus actividades de seguimiento.' },
+    tareas: { titulo: 'Módulo de Tareas', subtitulo: 'Gestión e integración con Google Classroom.' },
+    reportes: { titulo: 'Módulo de Reportes de Investigación', subtitulo: 'Indicadores y producción científica de los investigadores.' },
+    configuracion: { titulo: 'Configuración del sistema', subtitulo: 'Parámetros y catálogos de la instancia.' }
+  };
+
+  // CA9: URL de una vista de la instancia actual; sin `ciclo`, el de la página.
+  function urlVista(vista, ciclo) {
+    var instancia = datosServidor.instancia || {};
+    return datosServidor.urlApp + '?instancia=' + encodeURIComponent(instancia.id || '') +
+      '&vista=' + encodeURIComponent(vista) + '&ciclo=' + encodeURIComponent(ciclo || datosServidor.ciclo || '');
+  }
+
+  function escaparHtml(valor) {
+    return String(valor == null ? '' : valor).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // FIN: Datos del servidor
+
+  // INICIO: Llamadas al servidor
+  // Convierte callbacks de Apps Script en una promesa. Sin el puente real falla
+  // explícitamente; los dobles de prueba se instalan solo en el navegador de pruebas.
+  // Con instancia antepone su ID (CA9); Config no la tiene.
+  function llamarServidor(nombre, argumentos) {
+    return new Promise(function(resolve, reject) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('Ejecute la aplicación en Google Apps Script para conectar con el servidor.'));
+        return;
+      }
+      var lista = JSON.parse(JSON.stringify(argumentos || []));
+      if (datosServidor.instancia && datosServidor.instancia.id) lista.unshift(datosServidor.instancia.id);
+      var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(function(error) {
+        avisoAccesoInstancia(error);
+        reject(error);
+      });
+      runner[nombre].apply(runner, lista);
+    });
+  }
+
+  // CA10: único tratamiento de los prefijos INSTANCIA: y PERMISO:.
+  function avisoAccesoInstancia(error) {
+    var dialogo = document.getElementById('aviso-instancia');
+    var texto = String(error && error.message || error || '');
+    var tipo = (texto.match(/^(?:\w+: )?(INSTANCIA|PERMISO):/) || [])[1];
+    if (!datosServidor.instancia || !dialogo || !tipo) return;
+    var enlace = document.getElementById('aviso-instancia-enlace');
+    document.getElementById('aviso-instancia-mensaje').textContent = tipo === 'PERMISO'
+      ? 'Tu acceso a esta instancia es de solo lectura.'
+      : 'No se puede usar esta instancia: ' + texto.replace(/^(?:\w+: )?INSTANCIA:\s*/, '') + '.';
+    enlace.hidden = tipo === 'PERMISO';
+    enlace.href = datosServidor.urlApp || '?';
+    if (!dialogo.open) dialogo.showModal();
+  }
+  // FIN: Llamadas al servidor
+
+  // INICIO: Avisos
+  var accionAvisoActual = null;
+  function avisar(mensaje, etiquetaContinuar, accion) {
+    document.getElementById('aviso-sistema-mensaje').textContent = mensaje;
+    document.getElementById('aviso-sistema-continuar').textContent = etiquetaContinuar || 'Aceptar';
+    accionAvisoActual = accion || null;
+    var dialogo = document.getElementById('aviso-sistema');
+    if (!dialogo.open) dialogo.showModal();
+  }
+  function continuarAvisoSistema() {
+    document.getElementById('aviso-sistema').close();
+    var accion = accionAvisoActual;
+    accionAvisoActual = null;
+    if (accion) accion();
+  }
+  function cerrarAvisoSistema() {
+    document.getElementById('aviso-sistema').close();
+    accionAvisoActual = null;
+  }
+
+  // CA6b: aviso único de sesión de Google expirada. Los flujos de prueba lo usan
+  // en lugar de un login propio; la fase 3 lo reutiliza ante fallos de autorización.
+  function sesionExpirada() {
+    avisar('Tu sesión de Google expiró. Recarga la página para continuar.', 'Recargar', function() {
+      window.top.location.href = datosServidor.vista ? urlVista(datosServidor.vista) : window.location.href;
+    });
+  }
+  // FIN: Avisos
+
+  // INICIO: Tema y barra lateral (CA9: persisten en localStorage)
+  // El tema inicial lo fija comun/Cabeza antes de pintar; aquí se alterna y se recuerda.
+  function alternarTema() {
+    var oscuro = document.documentElement.getAttribute('data-theme') !== 'dark';
+    document.documentElement.setAttribute('data-theme', oscuro ? 'dark' : 'light');
+    try { localStorage.setItem('empiria-tema', oscuro ? 'oscuro' : 'claro'); } catch (e) { /* almacenamiento no disponible */ }
+    actualizarBotonTema();
+    // Las páginas con gráficos los redibujan con los colores del tema.
+    document.dispatchEvent(new CustomEvent('empiria:tema'));
+  }
+
+  function actualizarBotonTema() {
+    var boton = document.getElementById('btn-tema');
+    if (!boton) return;
+    var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+    var etiqueta = oscuro ? 'Activar modo claro' : 'Activar modo oscuro';
+    boton.setAttribute('aria-pressed', String(oscuro));
+    boton.setAttribute('aria-label', etiqueta);
+    boton.setAttribute('title', etiqueta);
+    document.getElementById('icono-tema').className = 'fa-solid ' + (oscuro ? 'fa-sun' : 'fa-moon');
+  }
+
+  function plegarBarra(reducido) {
+    var sidebar = document.getElementById('sidebar-trabajo');
+    if (!sidebar) return;
+    sidebar.classList.toggle('sidebar-reducido', reducido);
+    var boton = document.getElementById('btn-toggle-sidebar');
+    var etiqueta = (reducido ? 'Expandir' : 'Contraer') + ' Espacio de Trabajo';
+    boton.setAttribute('aria-expanded', String(!reducido));
+    boton.setAttribute('aria-label', etiqueta);
+    boton.setAttribute('title', etiqueta);
+    document.getElementById('icono-toggle-sidebar').className = 'fa-solid ' + (reducido ? 'fa-angles-right' : 'fa-angles-left');
+  }
+
+  function toggleSidebar() {
+    var reducido = !document.getElementById('sidebar-trabajo').classList.contains('sidebar-reducido');
+    plegarBarra(reducido);
+    try { localStorage.setItem('empiria-barra', reducido ? 'reducida' : 'amplia'); } catch (e) { /* almacenamiento no disponible */ }
+  }
+
+  actualizarBotonTema();
+  try { plegarBarra(localStorage.getItem('empiria-barra') === 'reducida'); } catch (e) { /* almacenamiento no disponible */ }
+  // FIN: Tema y barra lateral
+
+  // INICIO: Ciclo de la página (CA9, CA10)
+  document.addEventListener('alpine:init', function() {
+    var ciclos = datosServidor.ciclos || { lista: [], vigente: '' };
+    Alpine.store('ciclo', {
+      lista: ciclos.lista,
+      vigente: ciclos.vigente,
+      actual: datosServidor.ciclo || ciclos.vigente,
+      // Solo el ciclo vigente de la instancia está ACTIVO.
+      get cerrado() { return this.actual !== this.vigente; }
+    });
+  });
+
+  function toggleCicloDropdown() {
+    document.getElementById('ciclo-dropdown').classList.toggle('hidden');
+  }
+
+  // Cambiar de ciclo recarga la vista actual con el nuevo ciclo en la URL.
+  function cambiarCiclo(nombre) {
+    document.getElementById('ciclo-dropdown').classList.add('hidden');
+    if (nombre !== datosServidor.ciclo) window.top.location.href = urlVista(datosServidor.vista, nombre);
+  }
+
+  // Cierre contextual del desplegable de ciclos.
+  window.addEventListener('click', function(event) {
+    var dropdown = document.getElementById('ciclo-dropdown');
+    if (dropdown && !dropdown.classList.contains('hidden') && !event.target.closest('.relative')) dropdown.classList.add('hidden');
+  });
+  // FIN: Ciclo de la página
+</script>

@@ -1,0 +1,4 @@
+<!-- Script de la página Configuración: parámetros (store sistema, leídos en doGet) y catálogos. -->
+<script>
+  document.addEventListener('alpine:initialized', function() { Alpine.store('sistema').cargarCatalogos(); });
+</script>

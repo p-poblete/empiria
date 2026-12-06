@@ -1,7 +1,21 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <title>Ciclo · Empiria</title>
+  <?!= include('comun/Cabeza'); ?>
+  <!-- CA7b: datos de doGet (vista, ciclo, instancia, usuario…), serializados con jsonParaHtml_. -->
+  <script type="application/json" id="datos-servidor"><?!= datos ?></script>
+</head>
+<body x-data data-vista-activa="ciclo" class="text-slate-800 antialiased h-screen flex overflow-hidden">
+  <div id="app-dashboard" class="flex-1 flex h-screen overflow-hidden w-full">
+    <?!= include('comun/Barra'); ?>
+    <main tabindex="-1" id="contenido-principal" class="flex-1 flex flex-col overflow-y-auto">
+      <?!= include('comun/Cabecera'); ?>
+      <div class="contenido-modulos p-8 flex-1 flex flex-col max-w-6xl mx-auto w-full">
         <!-- VISTA CICLO -->
         
 <!-- INICIO: view-ciclo -->
-        <div id="view-ciclo" x-cloak x-show="$store.navegacion.vistaActual === 'ciclo'" class="view-panel fade-in">
+        <div id="view-ciclo" class="view-panel fade-in">
           <div class="glass-card rounded-2xl p-8">
             <h2 class="text-lg font-bold text-slate-900 mb-2">Gestión de Ciclos (Borrador)</h2>
             <p class="text-sm text-slate-600">Administración de ciclos activos, cerrados y creación de nuevos ciclos de investigación.</p>
@@ -9,3 +23,11 @@
         </div>
         
 <!-- FIN: view-ciclo -->
+      </div>
+    </main>
+  </div>
+
+  <?!= include('comun/Base'); ?>
+
+</body>
+</html>

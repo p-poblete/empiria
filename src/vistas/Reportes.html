@@ -1,24 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <title>Reportes · Empiria</title>
+  <?!= include('comun/Cabeza'); ?>
+  <!-- CA7b: datos de doGet (vista, ciclo, instancia, usuario…), serializados con jsonParaHtml_. -->
+  <script type="application/json" id="datos-servidor"><?!= datos ?></script>
+</head>
+<body x-data data-vista-activa="reportes" class="text-slate-800 antialiased h-screen flex overflow-hidden">
+  <div id="app-dashboard" class="flex-1 flex h-screen overflow-hidden w-full">
+    <?!= include('comun/Barra'); ?>
+    <main tabindex="-1" id="contenido-principal" class="flex-1 flex flex-col overflow-y-auto">
+      <?!= include('comun/Cabecera'); ?>
+      <div class="contenido-modulos p-8 flex-1 flex flex-col max-w-6xl mx-auto w-full">
 <!-- MÓDULO DE REPORTES: navegación y estado compartido -->
 <!-- INICIO: view-reportes -->
-<div id="view-reportes" :data-reporte-activo="$store.navegacion.reporteActual" x-cloak x-show="$store.navegacion.vistaActual === 'reportes'" class="view-panel space-y-6 fade-in">
+<div id="view-reportes" :data-reporte-activo="$store.reportes.reporteActual" class="view-panel space-y-6 fade-in">
   <div class="reporte-seccion">
     <div><p class="reporte-eyebrow">ANÁLISIS DE INVESTIGACIÓN</p><h2>Reportes de investigación</h2><p>Explora la producción individual o los resultados por carrera y línea.</p></div>
     <div class="reporte-acciones">
-      <button id="btn-filtros-generales" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.navegacion.reporteActual === 'investigador'" type="button" class="inv-boton-filtros" aria-haspopup="dialog" aria-controls="inv-dialogo-generales" onclick="abrirFiltrosInvestigador('generales')"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros generales</button>
-      <button id="btn-descargar-investigador" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.navegacion.reporteActual === 'investigador'" type="button" class="inv-boton-filtros" aria-label="Descargar reporte del investigador" onclick="abrirDescargaInvestigador()"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar</button>
-      <button id="btn-filtros-carrera" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.navegacion.reporteActual === 'carrera'" type="button" class="inv-boton-filtros" aria-haspopup="dialog" aria-controls="carrera-dialogo-generales" onclick="abrirFiltrosCarrera('generales')"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros generales</button>
-      <button id="btn-descargar-carrera" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.navegacion.reporteActual === 'carrera'" type="button" class="inv-boton-filtros" aria-haspopup="dialog" aria-controls="carrera-dialogo-descarga" onclick="abrirDescargaCarrera()"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar</button>
+      <button id="btn-filtros-generales" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.reportes.reporteActual === 'investigador'" type="button" class="inv-boton-filtros" aria-haspopup="dialog" aria-controls="inv-dialogo-generales" onclick="abrirFiltrosInvestigador('generales')"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros generales</button>
+      <button id="btn-descargar-investigador" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.reportes.reporteActual === 'investigador'" type="button" class="inv-boton-filtros" aria-label="Descargar reporte del investigador" onclick="abrirDescargaInvestigador()"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar</button>
+      <button id="btn-filtros-carrera" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.reportes.reporteActual === 'carrera'" type="button" class="inv-boton-filtros" aria-haspopup="dialog" aria-controls="carrera-dialogo-generales" onclick="abrirFiltrosCarrera('generales')"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros generales</button>
+      <button id="btn-descargar-carrera" :disabled="$store.reportes.cargando || !$store.reportes.datos" x-show="$store.reportes.reporteActual === 'carrera'" type="button" class="inv-boton-filtros" aria-haspopup="dialog" aria-controls="carrera-dialogo-descarga" onclick="abrirDescargaCarrera()"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar</button>
       <button id="btn-abrir-consolidado" type="button" @click="abrirGoogleSheetsReporte()" :disabled="$store.reportes.abriendoConsolidado" :aria-busy="$store.reportes.abriendoConsolidado" class="boton-primario reporte-exportar"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> <span x-text="$store.reportes.abriendoConsolidado ? 'Abriendo consolidado…' : 'Abrir consolidado en Sheets ↗'"></span></button>
     </div>
   </div>
-  <div class="reporte-tabs" x-show="$store.navegacion.reportesVisibles" role="tablist" aria-label="Tipo de reporte">
-    <button type="button" id="tab-reporte-investigador" role="tab" aria-controls="reporte-investigador" :aria-selected="$store.navegacion.reporteActual === 'investigador'" :tabindex="$store.navegacion.reporteActual === 'investigador' ? 0 : -1" @click="$store.navegacion.cambiarReporte('investigador')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-user" aria-hidden="true"></i> Por investigador</button>
-    <button type="button" id="tab-reporte-carrera" role="tab" aria-controls="reporte-carrera" :aria-selected="$store.navegacion.reporteActual === 'carrera'" :tabindex="$store.navegacion.reporteActual === 'carrera' ? 0 : -1" @click="$store.navegacion.cambiarReporte('carrera')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Por carrera y línea de investigación</button>
+  <div class="reporte-tabs" x-show="$store.reportes.visibles" role="tablist" aria-label="Tipo de reporte">
+    <button type="button" id="tab-reporte-investigador" role="tab" aria-controls="reporte-investigador" :aria-selected="$store.reportes.reporteActual === 'investigador'" :tabindex="$store.reportes.reporteActual === 'investigador' ? 0 : -1" @click="$store.reportes.cambiarReporte('investigador')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-user" aria-hidden="true"></i> Por investigador</button>
+    <button type="button" id="tab-reporte-carrera" role="tab" aria-controls="reporte-carrera" :aria-selected="$store.reportes.reporteActual === 'carrera'" :tabindex="$store.reportes.reporteActual === 'carrera' ? 0 : -1" @click="$store.reportes.cambiarReporte('carrera')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Por carrera y línea de investigación</button>
   </div>
   <p id="aviso-reportes-cerrado" class="hidden aviso-ciclo-cerrado rounded-xl px-4 py-3 text-sm font-medium" role="status">El ciclo seleccionado está cerrado. Los datos históricos se presentan en modo de solo consulta: puede filtrarlos y exportarlos, sin modificarlos.</p>
   <p id="estado-reportes" x-show="$store.reportes.mensaje" :class="{ 'reporte-alerta': !!$store.reportes.error }" class="reporte-nota" role="status" aria-live="polite"><i x-show="$store.reportes.cargando" class="fa-solid fa-spinner spinner" aria-hidden="true"></i> <span x-text="$store.reportes.mensaje"></span></p>
   <button id="reintentar-reportes" x-show="$store.reportes.error" :disabled="$store.reportes.cargando" type="button" class="filtro-pill px-4 py-2" @click="$store.reportes.cargar(true)">Reintentar carga</button>
-  <?!= include('ReporteInvestigador'); ?>
-  <?!= include('ReporteCarrera'); ?>
+  <?!= include('vistas/partes/ReporteInvestigador'); ?>
+  <?!= include('vistas/partes/ReporteCarrera'); ?>
 </div>
 <!-- FIN: view-reportes -->
+      </div>
+    </main>
+  </div>
+  <?!= include('vistas/partes/CondicionesPrueba'); ?>
+  <?!= include('comun/Base'); ?>
+  <?!= include('scripts/partes/Sistema'); ?>
+  <?!= include('scripts/Reportes'); ?>
+</body>
+</html>

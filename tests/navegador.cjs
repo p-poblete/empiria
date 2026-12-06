@@ -7,19 +7,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
-const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
+const { servidorConInstancia, paginaCompuesta, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
 
 (async function() {
-  // Como doGet con ?instancia=: la instancia de prueba (ID fijo) y sus parámetros.
+  // Como doGet con ?instancia=…&vista=…&ciclo=…: la instancia de prueba (ID fijo) y el origen local como urlApp.
   const referencia = servidorConInstancia({ sembrar: true }).s;
-  const html = paginaCompuesta({ instancia: instanciaInyectada(referencia), configuracionInicial: referencia.cargarConfiguracionInicial_(ID_INSTANCIA_PRUEBA) });
+  let origen = '';
   const servidor = http.createServer((req, res) => {
+    const url = new URL(req.url, origen);
     res.writeHead(200, { 'Content-Type': 'text/html;charset=utf-8' });
-    res.end(html);
+    res.end(paginaCompuesta({ servidor: referencia, vista: url.searchParams.get('vista') || '', ciclo: url.searchParams.get('ciclo') || '', urlApp: origen }));
   });
   await new Promise(resolve => servidor.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch({ headless: true, ...(process.env.EMPIRIA_CHROMIUM_PATH ? { executablePath: process.env.EMPIRIA_CHROMIUM_PATH } : {}) });
-  const origen = 'http://127.0.0.1:' + servidor.address().port;
+  origen = 'http://127.0.0.1:' + servidor.address().port;
   const capturas = process.env.EMPIRIA_CAPTURAS || path.join(os.tmpdir(), 'empiria-capturas');
   fs.mkdirSync(capturas, { recursive: true });
   let cuenta = 0;
@@ -46,6 +47,8 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
         return JSON.parse(JSON.stringify(respuesta));
       });
       await page.addInitScript(ahora => {
+        // Se registra antes que los scripts de la página: marca el fin del arranque de Alpine.
+        document.addEventListener('alpine:initialized', () => { window.__iniciada = true; });
         const Fecha = Date;
         window.Date = class extends Fecha {
           constructor(...args) { super(...(args.length ? args : [ahora])); }
@@ -59,8 +62,6 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
         window.google = { script: { run: runner() } };
       }, AHORA);
       try {
-        await page.goto(origen, { waitUntil: 'load' });
-        await page.waitForFunction(() => window.Alpine && Alpine.store('reportes') && Alpine.store('tareas'));
         await comprobar({ page, backend, drive, control, llamadas });
         assert.deepEqual(errores, [], 'Errores JS/Alpine');
         const duplicados = await page.locator('[id]').evaluateAll(els => { const ids = els.map(el => el.id); return ids.filter((id, i) => ids.indexOf(id) !== i); });
@@ -68,13 +69,19 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
         console.log('OK ' + (++cuenta) + ': ' + nombre);
       } finally { await page.close(); }
     }
-    async function entrar(page, modulo) {
-      await page.evaluate(() => iniciarSesion());
-      await page.waitForFunction(() => !Alpine.store('tareas').cargandoPlantillas);
-      await page.locator('#btn-' + modulo).click();
-      await page.waitForFunction(modulo => Alpine.store('navegacion').vistaActual === modulo, modulo);
-      await page.evaluate(() => Alpine.nextTick());
-      await page.waitForFunction(() => !Alpine.store('tareas').cargandoPlantillas);
+    // Abre la página de una vista por URL (CA9); en Tareas y Plantillas espera el catálogo.
+    function urlDe(modulo, ciclo) {
+      return origen + '/?instancia=' + ID_INSTANCIA_PRUEBA + '&vista=' + modulo + (ciclo ? '&ciclo=' + encodeURIComponent(ciclo) : '');
+    }
+    async function esperarPagina(page) {
+      await page.waitForFunction(() => window.__iniciada);
+      if (await page.evaluate(() => !!Alpine.store('tareas'))) {
+        await page.waitForFunction(() => (Alpine.store('tareas').cargadas || Alpine.store('tareas').errorPlantillas) && !Alpine.store('tareas').cargandoPlantillas);
+      }
+    }
+    async function entrar(page, modulo, ciclo) {
+      await page.goto(urlDe(modulo, ciclo), { waitUntil: 'load' });
+      await esperarPagina(page);
     }
     async function prepararTarea(page, titulo = 'Actividad de prueba') {
       await entrar(page, 'tareas');
@@ -84,7 +91,7 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
     }
     async function cargarReportes(page) {
       await entrar(page, 'reportes');
-      await page.waitForFunction(() => !Alpine.store('reportes').cargando);
+      await page.waitForFunction(() => (Alpine.store('reportes').datos || Alpine.store('reportes').error) && !Alpine.store('reportes').cargando);
       assert.equal(await page.evaluate(() => Alpine.store('reportes').error), '');
     }
     function pendiente() {
@@ -122,7 +129,7 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
     {
       const { s: backend } = servidorConInstancia();
       await paginaConfig({ estado: 'sin_instancia', id: '', nombre: '', editable: false, faltantes: [], invalidos: [] }, backend, async page => {
-        await expect(page.locator('h2')).toHaveText('Configuración de Empiria');
+        await expect(page.locator('main h2')).toHaveText('Configuración de Empiria');
         await expect(page.locator('[role="alert"]')).toHaveText('Aún no hay una instancia seleccionada.');
         await expect(page.locator('#titulo-crear')).toBeVisible();
         await expect(page.locator('#nombre-instancia')).toHaveCount(0);
@@ -182,7 +189,7 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await page.evaluate(() => { return Alpine.store('tareas').cargarPlantillas(true); });
       assert.equal(await page.evaluate(() => Alpine.store('tareas').disponibles.length), 0);
     });
-    await escenario('Plantillas: crear escribe en Plantillas/, abre la hoja real y recarga', async ({ page, drive, llamadas }) => {
+    await escenario('Plantillas: crear escribe en Plantillas/, abre la hoja real y recarga', async ({ page, llamadas }) => {
       await entrar(page, 'plantillas');
       await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(2);
       await page.evaluate(() => { window.__abiertas = []; window.open = () => { const v = { opener: 1, close() { v.cerrada = true; }, location: {} }; window.__ventanas = (window.__ventanas || []).concat(v); return v; }; });
@@ -206,7 +213,7 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await page.waitForFunction(() => !Alpine.store('tareas').cargandoPlantillas && Alpine.store('tareas').plantillas.some(p => p.id === 'P1' && p.estado === 'en_uso'));
       assert.ok(llamadas.filter(n => n === 'obtenerPlantillasTarea').length >= 2);
       await page.reload({ waitUntil: 'load' });
-      await page.waitForFunction(() => window.Alpine && Alpine.store('tareas'));
+      await esperarPagina(page);
       await entrar(page, 'plantillas');
       const estados = await page.evaluate(() => Alpine.store('tareas').plantillas.map(p => p.id + ':' + p.estado + ':' + p.cicloAsociado).join());
       assert.equal(estados, 'P1:en_uso:Ciclo 2026-II,P2:en_uso:Ciclo 2026-I');
@@ -348,10 +355,11 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
     function formatoValido(formatos) {
       return formatos.json.includes('secciones') && formatos.csv.length > 10 && formatos.html.includes('<html');
     }
-    await escenario('Index: la instancia inyectada se muestra en la cabecera (CA4)', async ({ page }) => {
+    await escenario('Cabecera: instancia y correo inyectados por doGet (CA6, CA7b)', async ({ page }) => {
       await entrar(page, 'reportes');
-      assert.equal(await page.evaluate(() => window.EMPIRIA_INSTANCIA.id), ID_INSTANCIA_PRUEBA);
+      assert.equal(await page.evaluate(() => datosServidor.instancia.id), ID_INSTANCIA_PRUEBA);
       await expect(page.locator('#nombre-instancia')).toHaveText('Instancia: Empiria · Prueba');
+      await expect(page.locator('#cuenta-usuario')).toHaveText('u@example.com');
     });
     await escenario('Reportes: errores reales del endpoint, reintento y respuesta vacía', async ({ page, control }) => {
       await cargarReportes(page);
@@ -386,14 +394,17 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await page.locator('#btn-asignar-tarea').click();
       await expect(page.locator('#form-asignar-tarea')).toBeVisible();
     });
-    await escenario('Tareas: ciclos, clases y duplicados salen del contexto de la instancia (CA10-CA12)', async ({ page, control, llamadas }) => {
+    await escenario('Tareas: ciclos, clases y duplicados salen del contexto de la instancia (CA10-CA12)', async ({ page, llamadas }) => {
       await entrar(page, 'tareas');
       assert.deepEqual(await page.locator('#ciclo-dropdown [data-ciclo]').evaluateAll(b => b.map(x => x.dataset.ciclo)), ['Ciclo 2026-II', 'Ciclo 2026-I', 'Ciclo 2025-II']);
+      await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
       assert.equal(await page.inputValue('#input-clase-context'), 'Investigadores 2026-II');
-      await page.evaluate(() => selectCiclo('Ciclo 2026-I'));
+      await entrar(page, 'tareas', 'Ciclo 2026-I');
+      await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
       assert.equal(await page.inputValue('#input-clase-context'), 'Investigadores 2026-I');
       await expect(page.locator('#ciclo-dropdown [data-ciclo="Ciclo 2026-I"]')).toHaveAttribute('aria-pressed', 'true');
-      await page.evaluate(() => selectCiclo('Ciclo 2026-II'));
+      await entrar(page, 'tareas');
+      await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
       // FA-011 con la tarea de la BD; FA-005 y FA-009 con datos de la instancia.
       assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-I', 'Informe financiero')), true);
       assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-II', 'Informe financiero')), false);
@@ -410,11 +421,6 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await expect(page.locator('#modal-exito')).toBeVisible();
       await page.waitForFunction(() => Alpine.store('tareas').contexto.tareas.some(t => t.titulo === 'Actividad CA12'));
       assert.ok(llamadas.filter(n => n === 'obtenerContextoTareas').length > antes);
-      // Sin catálogo legible, el selector ofrece solo el ciclo vigente.
-      control.obtenerContextoTareas = { error: 'ESTRUCTURA: prueba' };
-      await page.evaluate(() => Alpine.store('tareas').cargarContexto());
-      await page.waitForFunction(() => Alpine.store('tareas').errorContexto);
-      assert.deepEqual(await page.locator('#ciclo-dropdown [data-ciclo]').evaluateAll(b => b.map(x => x.dataset.ciclo)), ['Ciclo 2026-II']);
     });
 
     await escenario('Reportes: títulos del servidor se presentan como texto y enlaces inseguros se omiten', async ({ page, drive }) => {
@@ -455,7 +461,7 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       await page.locator('#aviso-instancia').waitFor({ state: 'visible' });
       await expect(page.locator('#aviso-instancia-mensaje')).toHaveText(/no encontrada o sin acceso/);
       await expect(page.locator('#aviso-instancia-enlace')).toBeVisible();
-      await expect(page.locator('#aviso-instancia-enlace')).toHaveAttribute('href', 'https://script.google.com/macros/s/PRUEBA/exec');
+      await expect(page.locator('#aviso-instancia-enlace')).toHaveAttribute('href', origen);
       await expect(page.locator('#aviso-instancia-enlace')).toHaveAttribute('target', '_top');
       await page.locator('#aviso-instancia button').click();
       control.actualizarParametroSistema = { error: 'PERMISO: solo lectura' };
@@ -468,28 +474,69 @@ const { servidorConInstancia, instanciaInyectada, paginaCompuesta, AHORA, ID_INS
       delete control.actualizarParametroSistema;
       await page.getByRole('button', { name: 'Guardar CICLO_VIGENTE' }).click();
       await expect(page.locator('[data-parametro="CICLO_VIGENTE"] [role="status"]')).toHaveText('Guardado en la instancia.');
+      await entrar(page, 'plantillas');
       await expect(page.locator('#enlace-carpeta-plantillas')).toHaveAttribute('href', /^https:\/\/drive\.google\.com\/drive\/folders\//);
     });
-    await escenario('Navegación, ciclo cerrado, sesión expirada y recuperación de colgadas', async ({ page }) => {
-      await entrar(page, 'tareas');
-      for (const nombre of ['inicio', 'ciclo', 'clases', 'plantillas', 'tareas', 'reportes']) {
+    // CA13 (b): cada página carga sin errores, marca su enlace y enlaza a urlApp; arreglos de maquetación.
+    const titulos = { inicio: 'Inicio', tareas: 'Tareas', plantillas: 'Plantillas', reportes: 'Reportes', ciclo: 'Ciclo', clases: 'Clases', configuracion: 'Configuración' };
+    for (const vista of Object.keys(titulos)) {
+      await escenario('Página ' + vista + ': carga, enlace activo y enlaces a urlApp (CA9, CA13b)', async ({ page }) => {
+        await entrar(page, vista);
+        assert.equal(await page.title(), titulos[vista] + ' · Empiria');
+        await expect(page.locator('#nav-menu [aria-current="page"]')).toHaveCount(1);
+        await expect(page.locator('#btn-' + vista)).toHaveAttribute('aria-current', 'page');
+        const enlaces = await page.locator('#nav-menu a, .marca-sgiu').evaluateAll(as => as.map(a => a.getAttribute('href')));
+        assert.equal(enlaces.length, 8);
+        for (const href of enlaces) assert.ok(href.startsWith(origen + '?instancia=' + ID_INSTANCIA_PRUEBA + '&vista='), href);
+        await expect(page.locator('.view-panel')).toHaveCount(1);
+        await expect(page.locator('#selected-ciclo-label')).toHaveText('Ciclo 2026-II');
+        // A 390 px ningún enlace de la barra recorta su texto.
+        await page.setViewportSize({ width: 390, height: 900 });
+        await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+        const recortados = await page.locator('#nav-menu a').evaluateAll(as => as.filter(a => a.scrollWidth > a.clientWidth + 1 || a.getBoundingClientRect().right > document.documentElement.clientWidth).map(a => a.id));
+        assert.deepEqual(recortados, [], 'Enlaces recortados a 390 px');
+        // A 1280 px el botón de condiciones no tapa el selector de ciclo.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+        if (await page.locator('#btn-condiciones').count()) {
+          const [a, b] = await Promise.all(['#btn-condiciones', '#btn-selector-ciclo'].map(sel => page.locator(sel).boundingBox()));
+          assert.ok(a.x >= b.x + b.width || a.y >= b.y + b.height, 'El matraz tapa el selector de ciclo');
+        }
+      });
+    }
+    await escenario('Navegación, cambio y ciclo cerrado, sesión expirada (CA6b) y recuperación de colgadas', async ({ page }) => {
+      await entrar(page, 'inicio');
+      for (const nombre of ['ciclo', 'clases', 'plantillas', 'tareas', 'reportes', 'configuracion', 'inicio']) {
         await page.locator('#btn-' + nombre).click();
-        await page.waitForFunction(n => document.getElementById('btn-' + n).getAttribute('aria-current') === 'page', nombre);
-        await expect(page.locator('.view-panel:visible')).toHaveCount(1);
+        await page.waitForURL(url => new URL(url).searchParams.get('vista') === nombre);
+        await esperarPagina(page);
+        await expect(page.locator('#btn-' + nombre)).toHaveAttribute('aria-current', 'page');
       }
-      await page.evaluate(() => selectCiclo('Ciclo 2026-I', 'CERRADO'));
-      await page.locator('#btn-tareas').click();
+      // Cambiar el ciclo en la cabecera recarga la vista actual con ese ciclo.
+      await entrar(page, 'tareas');
+      await page.locator('#btn-selector-ciclo').click();
+      await page.locator('#ciclo-dropdown [data-ciclo="Ciclo 2026-I"]').click();
+      await page.waitForURL(url => new URL(url).searchParams.get('ciclo') === 'Ciclo 2026-I' && new URL(url).searchParams.get('vista') === 'tareas');
+      await esperarPagina(page);
+      await expect(page.locator('#selected-ciclo-label')).toHaveText('Ciclo 2026-I');
       await expect(page.locator('#btn-asignar-tarea')).toBeDisabled();
-      await page.evaluate(() => { selectCiclo('Ciclo 2026-II', 'ACTIVO'); CONDICIONES_PRUEBA.sesionProceso = true; });
+      assert.equal(await page.evaluate(() => Alpine.store('ciclo').cerrado), true);
+      // CA13 (d): con «sesión expirada» al publicar, aviso de CA6b sin login propio ni errores.
+      // prepararTarea recarga la página (reinicia CONDICIONES_PRUEBA): la condición se activa después.
       await prepararTarea(page);
+      await page.evaluate(() => { CONDICIONES_PRUEBA.sesionProceso = true; });
       await page.locator('#btn-crear-tarea').click();
-      await page.locator('#view-login').waitFor({ state: 'visible' });
+      await expect(page.locator('#aviso-sistema-mensaje')).toHaveText('Tu sesión de Google expiró. Recarga la página para continuar.');
+      await expect(page.locator('#aviso-sistema-continuar')).toHaveText('Recargar');
       assert.equal(await page.evaluate(() => transaccionesEmpiria[0].estado), 'Fallido');
-      await page.locator('#aviso-sistema-continuar').click();
-      await page.locator('#view-tareas').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#view-login, #btn-cerrar-sesion').count(), 0);
       await page.evaluate(() => { const tx = iniciarTransaccion('Ciclo 2026-II', 'Colgada', 'P1'); tx.fechaInicio = new Date(Date.now() - 35 * 60 * 1000).toISOString(); rescatarTransaccionesColgadas(); });
       assert.equal(await page.evaluate(() => transaccionesEmpiria.at(-1).estado), 'Fallido');
       await page.screenshot({ path: path.join(capturas, 'tareas-1440.png') });
+      // «Recargar» vuelve a cargar la vista actual.
+      await page.locator('#aviso-sistema-continuar').click();
+      await page.waitForURL(url => new URL(url).searchParams.get('vista') === 'tareas');
+      await esperarPagina(page);
     });
     console.log(cuenta + ' escenarios completados. Capturas: ' + capturas);
   } finally {

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { servidorConInstancia, agregarFilas } = require('./soporte.cjs');
+const { servidorConInstancia, agregarFilas, BASE_DATOS } = require('./soporte.cjs');
 
 const ficha = (id, extra = {}) => ({ ID: id, Nombres: 'Ana', Apellidos: 'Quispe', 'Carrera profesional': 'Sistemas', DNI: '12345678', Celular: '999', 'Disponibilidad lunes': 'Sí', 'Disponibilidad martes': 'No', 'Disponibilidad viernes': 'Sí', ...extra });
 const origen = (idOrigen, tabla, idDestino, persona = 'P-1') => ({ 'ID origen': idOrigen, 'Tabla destino': tabla, 'ID registro destino': idDestino, 'ID investigador Empiria': persona });
@@ -78,9 +78,9 @@ test('CA18: pestaña ausente o encabezados alterados dan ESTRUCTURA; fallo del l
   assert.throws(() => t.s.obtenerDatosReportes(t.id), /^Error: REPOSITORIO: /);
 });
 
-test('CA20: la siembra produce, a través del lector, los investigadores de ejemplo con IDs DEMO-', () => {
-  const { s, id, drive } = servidorConInstancia({ sembrar: true });
-  const esperados = plano(s.BASE_DATOS_EMPIRIA.investigadores);
+test('CA5: el fixture sembrado produce, a través del lector, los investigadores con IDs DEMO-', () => {
+  const { s, id } = servidorConInstancia({ sembrar: true });
+  const esperados = plano(BASE_DATOS.investigadores);
   const { investigadores } = plano(s.obtenerDatosReportes(id));
   assert.equal(investigadores.length, esperados.length);
   assert.ok(investigadores.every(i => i.id.startsWith('DEMO-')));
@@ -94,16 +94,12 @@ test('CA20: la siembra produce, a través del lector, los investigadores de ejem
   assert.equal(investigadores[0].publicaciones.find(titulo(p0.titulo)).hIndex, p0.hIndex);
   assert.equal(investigadores[0].proyectos[0].presupuesto, esperados[0].proyectos[0].presupuesto);
   assert.equal(investigadores[0].publicaciones.find(titulo(p0.titulo)).ciclo, p0.ciclo);
-  // Una sola escritura por pestaña sembrada.
-  const vacia = servidorConInstancia();
-  assert.ok(drive.estado.escrituras - vacia.drive.estado.escrituras <= Object.keys(s.filasEjemploInstancia_()).length);
 });
 
-test('CA20: crearInstancia(nombre, true) siembra; con false deja la BD vacía', () => {
+test('CA4: crearInstancia crea la BD vacía, sin filas DEMO-', () => {
   const { s } = servidorConInstancia();
-  const con = s.crearInstancia('Con ejemplo', true), sin = s.crearInstancia('Sin ejemplo', false);
-  assert.equal(s.obtenerDatosReportes(con.id).investigadores.length, s.BASE_DATOS_EMPIRIA.investigadores.length);
-  assert.equal(s.obtenerDatosReportes(sin.id).investigadores.length, 0);
+  assert.equal(s.obtenerDatosReportes(s.crearInstancia('Nueva').id).investigadores.length, 0);
+  assert.equal(s.crearInstancia.length, 1);
 });
 
 test('CA14: DB - Revistas (editor) se lee como publicación tipo Editor con la normalización de Journal', () => {
@@ -157,7 +153,7 @@ test('CA19: pestañas de revistas, grupos, semilleros, asignaciones o entregas a
 
 test('CA18: el cliente ya no contiene catálogos fijos de registros', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const cliente = fs.readFileSync(path.join(__dirname, '..', 'src', 'scripts', 'Scripts.html'), 'utf8');
+  const cliente = fs.readFileSync(path.join(__dirname, '..', 'src', 'scripts', 'Reportes.html'), 'utf8');
   assert.equal(cliente.includes('catalogosRegistrosInv'), false);
   assert.equal(cliente.includes('pub-cuartil'), false);
 });

@@ -150,11 +150,9 @@ test('CA14: Registro toma BD y plantilla de la instancia; el editor exige EMPIRI
 test('CA19: sin Spring ni UrlFetchApp en src/', () => {
   assert.equal(fs.existsSync(path.join(raiz, 'src/servidor/IntegracionSpring.gs')), false);
   assert.equal(fs.existsSync(path.join(raiz, 'tests/integracion-spring.test.cjs')), false);
-  for (const carpeta of ['servidor', 'vistas', 'scripts', 'estilos']) {
-    for (const nombre of fs.readdirSync(path.join(raiz, 'src', carpeta))) {
-      const texto = fs.readFileSync(path.join(raiz, 'src', carpeta, nombre), 'utf8');
-      assert.doesNotMatch(texto, /UrlFetchApp|Spring|SPRING_|\/api\/(parametros|catalogos)/, nombre);
-    }
+  for (const nombre of fs.readdirSync(path.join(raiz, 'src'), { recursive: true }).filter(n => /\.(gs|html)$/.test(n))) {
+    const texto = fs.readFileSync(path.join(raiz, 'src', nombre), 'utf8');
+    assert.doesNotMatch(texto, /UrlFetchApp|Spring|SPRING_|\/api\/(parametros|catalogos)/, nombre);
   }
   const s = servidorDemo();
   assert.equal(typeof s.execGet, 'undefined');
@@ -163,12 +161,12 @@ test('CA19: sin Spring ni UrlFetchApp en src/', () => {
 
 test('CA12/CA10: cliente sin ID_CARPETA_PLANTILLAS y con un único tratamiento de INSTANCIA:/PERMISO:', () => {
   const leer = r => fs.readFileSync(path.join(raiz, 'src', r), 'utf8');
-  for (const r of ['vistas/Plantillas.html', 'scripts/AlpineSistema.html']) assert.doesNotMatch(leer(r), /ID_CARPETA_PLANTILLAS|carpetaEsEjemplo/, r);
-  const reactivos = leer('scripts/Reactivos.html');
-  assert.match(reactivos, /EMPIRIA_INSTANCIA\.id/);
-  assert.match(reactivos, /Tu acceso a esta instancia es de solo lectura/);
-  const usos = ['vistas', 'scripts'].flatMap(c => fs.readdirSync(path.join(raiz, 'src', c)).map(n => c + '/' + n)).filter(r => /INSTANCIA\|PERMISO|Tu acceso a esta instancia/.test(leer(r)));
-  assert.deepEqual(usos, ['scripts/Reactivos.html']);
+  for (const r of ['vistas/Plantillas.html', 'scripts/partes/Sistema.html', 'scripts/partes/Tareas.html']) assert.doesNotMatch(leer(r), /ID_CARPETA_PLANTILLAS|carpetaEsEjemplo/, r);
+  const base = leer('comun/Base.html');
+  assert.match(base, /datosServidor\.instancia\.id/);
+  assert.match(base, /Tu acceso a esta instancia es de solo lectura/);
+  const usos = fs.readdirSync(path.join(raiz, 'src'), { recursive: true }).filter(n => n.endsWith('.html')).map(n => n.split(path.sep).join('/')).filter(r => /INSTANCIA\|PERMISO|Tu acceso a esta instancia/.test(leer(r)));
+  assert.deepEqual(usos, ['comun/Base.html']);
 });
 
 // Corte 1 de plantillas-tareas: CA1, CA3 y CA4.
@@ -207,7 +205,7 @@ test('CA1: un archivo ilegible se omite y se cuenta; más de 50 da VALIDACION', 
 test('CA3: carpeta vacía devuelve lista vacía y el código no trae P1/P2', () => {
   const { s, id } = servidorConInstancia({ sinPlantillas: true });
   assert.deepEqual(plano(s.obtenerPlantillasTarea(id)), { plantillas: [], omitidas: 0 });
-  for (const ruta of ['src/servidor/TareasServidor.gs', 'src/scripts/Scripts.html', 'src/scripts/AlpineTareas.html']) assert.doesNotMatch(fs.readFileSync(path.join(raiz, ruta), 'utf8'), /'P[12]'|sheets\.new/);
+  for (const ruta of ['src/servidor/TareasServidor.gs', 'src/scripts/Tareas.html', 'src/scripts/Plantillas.html', 'src/scripts/partes/Tareas.html']) assert.doesNotMatch(fs.readFileSync(path.join(raiz, ruta), 'utf8'), /'P[12]'|sheets\.new/);
 });
 
 test('CA4: crea la hoja en Plantillas/ con descripción; rechaza nombre vacío, largo o repetido', () => {

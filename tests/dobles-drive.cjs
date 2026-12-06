@@ -96,7 +96,7 @@ function crearDrive(opciones = {}) {
     newDataValidation: () => { const v = { lista: null }; const b = { requireValueInList(l) { v.lista = l; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
   };
   return {
-    DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, Session: { getEffectiveUser: () => ({ getEmail: () => 'u@example.com' }) },
+    DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, Session: { getEffectiveUser: () => ({ getEmail: () => 'u@example.com' }), getActiveUser: () => ({ getEmail: () => 'u@example.com' }) },
     estado, libros, archivos, carpetas,
     // Ayudas de prueba
     carpeta: id => carpetas.get(id),

@@ -1,15 +1,10 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Configuración de Empiria</title>
-  <?!= include('Estilos'); ?>
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
-  <script>
-    // Motivo por el que doGet sirvió Config en lugar de la aplicación.
-    window.EMPIRIA_MOTIVO = <?!= motivo ?>;
-  </script>
+  <?!= include('comun/Cabeza'); ?>
+  <!-- CA7b: motivo por el que doGet sirvió Config en lugar de la aplicación ({ motivo }). -->
+  <script type="application/json" id="datos-servidor"><?!= datos ?></script>
 </head>
 <body x-data class="text-slate-800 antialiased min-h-screen flex items-center justify-center p-4">
   <main class="glass-card rounded-2xl p-8 max-w-lg w-full space-y-6 border border-slate-200 shadow-lg">
@@ -49,17 +44,12 @@
       <form @submit.prevent="$store.config.crear()" class="space-y-3">
         <label for="campo-nombre" class="block text-sm text-slate-700">Nombre (1 a 80 caracteres)</label>
         <input id="campo-nombre" type="text" x-model="$store.config.nombre" maxlength="80" autocomplete="off" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
-        <label class="flex items-center gap-2 text-sm text-slate-700">
-          <input id="campo-ejemplo" type="checkbox" x-model="$store.config.ejemplo" aria-describedby="ayuda-ejemplo">
-          Incluir datos de ejemplo
-        </label>
-        <p id="ayuda-ejemplo" class="text-sm text-slate-600">Añade investigadores ficticios (IDs DEMO-) para ver Reportes con datos.</p>
         <button type="submit" :disabled="$store.config.ocupado || !$store.config.nombre.trim()" class="bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">Crear instancia</button>
       </form>
     </section>
   </main>
 
-  <?!= include('Reactivos'); ?>
+  <?!= include('comun/Base'); ?>
   <script>
     document.addEventListener('alpine:init', function() {
       var MOTIVOS = {
@@ -70,12 +60,11 @@
         ambigua: 'La instancia es ambigua: hay elementos duplicados en la carpeta. Deja solo uno de cada nombre en Drive y vuelve a comprobar.',
         ajena: 'La base de datos pertenece a otra carpeta. Usa la carpeta original o elimina esa copia y vuelve a comprobar.'
       };
-      var inicial = window.EMPIRIA_MOTIVO || {};
+      var inicial = datosServidor.motivo || {};
       function motivoDe(estado) { return MOTIVOS[estado] || ''; }
       Alpine.store('config', {
         texto: inicial.id || '',
         nombre: '',
-        ejemplo: false,
         ocupado: false,
         mensaje: '',
         faltantes: [].concat(inicial.faltantes || [], inicial.invalidos || []),
@@ -110,7 +99,7 @@
         consultar: function() { return this.ejecutar('consultarInstancia', [this.texto]); },
         crear: function() {
           var self = this;
-          return this.ejecutar('crearInstancia', [this.nombre.trim(), this.ejemplo], function(r) { self.texto = r.id; });
+          return this.ejecutar('crearInstancia', [this.nombre.trim()], function(r) { self.texto = r.id; });
         },
         reparar: function() { return this.ejecutar('repararInstancia', [this.idInstancia]); }
       });

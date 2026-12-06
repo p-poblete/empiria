@@ -2,15 +2,16 @@
 // las pruebas; únicamente los servicios de Apps Script se sustituyen en memoria.
 const http = require('node:http');
 const fs = require('node:fs');
-const { servidorConInstancia, instanciaInyectada, paginaCompuesta } = require('../tests/soporte.cjs');
+const { servidorConInstancia, paginaCompuesta } = require('../tests/soporte.cjs');
 const puerto = Number(process.env.EMPIRIA_PUERTO || 4173);
 const latencia = Number(process.env.EMPIRIA_LATENCIA_MS || 500);
 if (!Number.isInteger(puerto) || puerto < 1024 || puerto > 65535 || !Number.isFinite(latencia) || latencia < 0 || latencia > 5000) throw new Error('Puerto o latencia de vista local inválidos.');
 const origen = 'http://127.0.0.1:' + puerto;
 // Drive y Sheets en memoria con una instancia completa; los consolidados se ven en /consolidado/ID.
 function urlLibro(id) { return origen + '/consolidado/' + id; }
-const { s: backend, drive, id: idInstancia } = servidorConInstancia({ relojReal: true, drive: { urlArchivo: urlLibro }, servicios: { Logger: { log() {} } } });
-const metodos = new Set(['obtenerPlantillasTarea', 'publicarActividadDemo', 'cancelarActividadDemo', 'obtenerDatosReportes', 'obtenerConsolidadoCiclo', 'obtenerParametrosSistema', 'actualizarParametroSistema', 'obtenerCatalogosSistema']);
+const { s: backend, drive } = servidorConInstancia({ relojReal: true, drive: { urlArchivo: urlLibro }, servicios: { Logger: { log() {} }, ScriptApp: { getService: () => ({ getUrl: () => origen }) } } });
+// Todos los endpoints que llaman las páginas (llamarServidor) y Config.
+const metodos = new Set(['obtenerPlantillasTarea', 'obtenerContextoTareas', 'crearPlantillaInstancia', 'publicarActividadDemo', 'cancelarActividadDemo', 'obtenerDatosReportes', 'obtenerConsolidadoCiclo', 'obtenerParametrosSistema', 'actualizarParametroSistema', 'obtenerCatalogosSistema', 'consultarInstancia', 'crearInstancia', 'repararInstancia']);
 const puente = `<script>
 (function() {
   function runner(exito, fallo) {
@@ -38,14 +39,17 @@ function escapar(valor) { return String(valor).replace(/[&<>"']/g, c => ({ '&': 
 const servidor = http.createServer(async (req, res) => {
   if (![ '127.0.0.1:' + puerto, 'localhost:' + puerto ].includes(req.headers.host)) return responder(res, 403, 'text/plain', 'Host no permitido.');
   try {
-    const ruta = new URL(req.url, origen).pathname;
-    if (req.method === 'GET' && ruta === '/') {
+    const url = new URL(req.url, origen);
+    const ruta = url.pathname;
+    if (req.method === 'GET' && (ruta === '/' || ruta === '/config')) {
       // Se recompone al recargar para recoger cambios en los HTML del proyecto.
       const aviso = '<div style="position:fixed;bottom:8px;right:8px;z-index:100;background:#fff4cc;color:#513b00;padding:6px 10px;border:1px solid #d6b75a;border-radius:6px;font:12px sans-serif;pointer-events:none">Vista local · Google simulado · datos temporales</div>';
-      // Equivale a doGet con ?instancia=: lee los parámetros de la instancia en cada carga.
-      const html = paginaCompuesta({ instancia: instanciaInyectada(backend), configuracionInicial: backend.cargarConfiguracionInicial_(idInstancia) }).replace('</head>', puente + '</head>')
+      // Equivale a doGet: /?vista=…&ciclo=… con la instancia local; /config, Config sin instancia.
+      const pagina = ruta === '/config'
+        ? paginaCompuesta({ servidor: backend, motivo: { estado: 'sin_instancia', id: '', nombre: '', editable: false, faltantes: [], invalidos: [] } })
+        : paginaCompuesta({ servidor: backend, vista: url.searchParams.get('vista') || '', ciclo: url.searchParams.get('ciclo') || '', urlApp: origen });
+      const html = pagina.replace('</head>', puente + '</head>')
         .replace('https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js', '/alpine.js')
-        .replace('<title>Empiria · Gestión de investigación</title>', '<title>Empiria · Vista local</title>')
         .replace('</body>', aviso + '</body>');
       return responder(res, 200, 'text/html', html);
     }

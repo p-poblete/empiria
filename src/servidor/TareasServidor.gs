@@ -113,16 +113,21 @@ function cicloActivoInstancia_(abierta) {
   return { nombre: 'Ciclo ' + ciclo.id, fechaFin: ciclo.fechaFin, idClase: clase ? clase.id : '' };
 }
 
+// Ciclos del catálogo ciclosAcademicos; el de CICLO_VIGENTE es el ACTIVO. La usan obtenerContextoTareas y doGet.
+function ciclosInstancia_(catalogos, vigente) {
+  return catalogos.ciclosAcademicos.map(function(c) {
+    return { nombre: 'Ciclo ' + c.id, estado: vigente === c.id ? 'ACTIVO' : 'CERRADO', fechaFin: c.fechaFin || null };
+  });
+}
+
 // CA10: ciclos, clases y tareas de la instancia para Tareas.
 function obtenerContextoTareas(instancia) {
   var abierta = abrirInstancia_(instancia);
   var catalogos = leerCatalogosInstancia_(abierta);
   var vigente = leerParametrosInstancia_(abierta).parametros.find(function(p) { return p.codigo === 'CICLO_VIGENTE'; });
+  var ciclos = ciclosInstancia_(catalogos, vigente && vigente.valor);
   var ids = {};
-  var ciclos = catalogos.ciclosAcademicos.map(function(c) {
-    ids[c.id] = true;
-    return { nombre: 'Ciclo ' + c.id, estado: vigente && vigente.valor === c.id ? 'ACTIVO' : 'CERRADO', fechaFin: c.fechaFin || null };
-  });
+  catalogos.ciclosAcademicos.forEach(function(c) { ids[c.id] = true; });
   var clases = {};
   (catalogos.clasesClassroom || []).forEach(function(c) {
     var donde = ' en CFG - Catálogos, fila ' + c.fila + '.';

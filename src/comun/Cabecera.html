@@ -1,0 +1,35 @@
+<!-- Cabecera común: título de la vista, instancia, correo, tema y selector de ciclo (CA8-CA10). -->
+<header class="glass-header px-8 py-4 flex justify-between items-center sticky top-0 z-10">
+  <div class="encabezado-identidad"><div>
+    <h1 id="view-title" x-text="TITULOS_VISTA[datosServidor.vista].titulo" class="text-xl font-bold text-slate-900 tracking-wide"></h1>
+    <p id="view-subtitle" x-text="TITULOS_VISTA[datosServidor.vista].subtitulo" class="text-xs text-slate-600"></p>
+    <p id="nombre-instancia" class="text-xs text-slate-600" x-text="'Instancia: ' + datosServidor.instancia.nombre"></p>
+    <p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1" aria-hidden="true"></i><span class="sr-only">Cuenta: </span><span id="cuenta-usuario" x-text="datosServidor.usuario.correo || 'Cuenta de Google'">Cuenta de Google</span></p>
+  </div></div>
+
+  <div class="flex items-center gap-3">
+    <button id="btn-tema" type="button" class="boton-tema" onclick="alternarTema()" aria-pressed="false" aria-label="Activar modo oscuro" title="Activar modo oscuro">
+      <i id="icono-tema" class="fa-solid fa-moon" aria-hidden="true"></i>
+    </button>
+    <div class="relative">
+      <button id="btn-selector-ciclo" type="button" aria-controls="ciclo-dropdown" onclick="toggleCicloDropdown()" class="flex items-center space-x-3 glass-card hover:bg-slate-200 px-4 py-2 rounded-xl transition-all">
+        <i class="fa-solid fa-layer-group text-blue-700" aria-hidden="true"></i>
+        <span class="text-xs font-semibold text-slate-600 uppercase">Ciclo:</span>
+        <span id="selected-ciclo-label" class="text-sm font-bold text-slate-900" x-text="$store.ciclo.actual"></span>
+        <i class="fa-solid fa-chevron-down text-xs text-slate-600" aria-hidden="true"></i>
+      </button>
+
+      <div id="ciclo-dropdown" class="hidden absolute right-0 mt-2 w-60 glass-card rounded-xl shadow-lg z-50 py-2 divide-y divide-slate-200">
+        <div class="px-4 py-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Ciclos Disponibles</div>
+        <div class="py-1">
+          <template x-for="c in $store.ciclo.lista" :key="c.nombre">
+            <button type="button" :data-ciclo="c.nombre" :aria-pressed="String($store.ciclo.actual === c.nombre)" @click="cambiarCiclo(c.nombre)" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center justify-between">
+              <span :class="c.estado === 'ACTIVO' ? 'font-semibold text-slate-900' : 'text-slate-600'" x-text="c.nombre"></span>
+              <span class="border text-[10px] font-bold px-2 py-0.5 rounded-full" :class="c.estado === 'ACTIVO' ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-700' : 'bg-slate-500/20 border-slate-400/30 text-slate-600'" x-text="c.estado === 'ACTIVO' ? 'ACTIVO' : 'CERRADO'"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

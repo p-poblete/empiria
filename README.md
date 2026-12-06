@@ -6,10 +6,10 @@ Aplicación web de demostración en Google Apps Script, con interfaz en español
 
 | Carpeta | Contenido |
 | --- | --- |
-| `src/servidor/` | Código del servidor y datos de demostración (`.gs`). |
-| `src/vistas/` | Página principal, vistas y componentes HTML. |
-| `src/estilos/` | Estilos compartidos y `Tailwind.html`, el CSS de Tailwind precompilado con `npm run build:css`. |
-| `src/scripts/` | JavaScript del navegador. |
+| `src/servidor/` | Código del servidor (`.gs`). |
+| `src/comun/` | Partes compartidas por todas las páginas: `Cabeza`, `Barra`, `Cabecera`, `Marca`, `Base` (JS común: avisos, tema, navegación) y `Estilos` con `Tailwind.html`, el CSS de Tailwind precompilado con `npm run build:css`. |
+| `src/vistas/` | Una página por vista (`Inicio`, `Ciclo`, `Clases`, `Plantillas`, `Tareas`, `Reportes`, `Configuracion`, más `Config`); `partes/` contiene sus componentes. |
+| `src/scripts/` | JavaScript del navegador, un script por vista; `partes/` contiene los módulos compartidos (p. ej. `Sistema`). |
 | `docs/` | Instrucciones y auditoría visual. |
 | `recursos/imagenes/` | Imágenes y referencias SVG. |
 | `recursos/diseno/` | Guía visual y diagrama Excalidraw. |
@@ -20,11 +20,24 @@ Aplicación web de demostración en Google Apps Script, con interfaz en español
 
 ## Uso en Google Apps Script
 
-Crea en el editor de Apps Script los archivos de `src/`, conservando sus nombres originales y acentos, sin añadir las carpetas al nombre. Por ejemplo, `src/vistas/Index.html` corresponde al archivo HTML `Index`, y `src/estilos/Estilos.html` corresponde a `Estilos`.
+Crea en el editor de Apps Script los archivos de `src/`, conservando sus nombres originales y acentos, sin añadir las carpetas al nombre. La app es multipágina: `doGet` sirve una vista por petición según los parámetros de URL `instancia`, `vista` y `ciclo`.
 
-Las llamadas `include('…')` y `createTemplateFromFile('Index')` conservan los nombres del proyecto de Apps Script. Las carpetas organizan el repositorio local.
+Las llamadas `include('…')` usan la ruta de carpeta del archivo (`include('comun/Base')`, `include('vistas/partes/CondicionesPrueba')`), tal como `clasp` las conserva en el proyecto.
 
-Previsualiza mediante **Deploy → Test deployments** con un despliegue de aplicación web. Abrir `Index.html` directamente no evalúa las inclusiones del servidor. No hay compilación de la aplicación; las pruebas locales se describen abajo.
+Previsualiza mediante **Deploy → Test deployments** con un despliegue de aplicación web. Abrir una vista directamente no evalúa las inclusiones del servidor. No hay compilación de la aplicación; las pruebas locales se describen abajo.
+
+### Subir con clasp
+
+`clasp` sube `src/` al proyecto de Apps Script (incluye `src/appsscript.json`). Cada persona hace una vez:
+
+```bash
+npm ci
+npx clasp login          # inicia sesión con tu cuenta de Google
+cp .clasp.example.json .clasp.json   # y reemplaza PEGAR_ID por el ID del script
+npm run subir            # clasp push
+```
+
+`.clasp.json` está ignorado por Git. `clasp` conserva las carpetas en el nombre del archivo (`src/vistas/Tareas.html` pasa a ser `vistas/Tareas`) y los `include()` ya usan esa forma.
 
 ## Instancias
 
@@ -32,7 +45,7 @@ Cada ejecución opera sobre una **instancia**: una carpeta de Drive cuyo ID lleg
 
 Todos los endpoints de la app reciben el ID de la instancia como primer argumento (`llamarServidor` lo antepone) y la revalidan en el servidor. Parámetros y catálogos se leen y guardan en la instancia; Plantillas enlaza su subcarpeta y los consolidados se crean en `Consolidados`. El despliegue previsto es *Ejecutar como: usuario que accede*, con los ámbitos `drive` y `spreadsheets`: cada usuario autoriza el acceso a su Drive y solo abre las carpetas a las que tiene acceso. Con acceso de lector, la app funciona, pero guardar un parámetro o crear un consolidado responde `PERMISO: solo lectura`. Diseño completo en la [especificación](docs/spec.md).
 
-**Datos de ejemplo.** Al crear una instancia, la casilla «Incluir datos de ejemplo» siembra los investigadores de `BaseDatos.gs` como filas `DEMO-…` en `DB - …`, `SYS - Personas` y `SYS - Orígenes`. **Reportes** usa el lector real (`obtenerDatosReportes(instancia, …)`, ver [mapeo CU-005](docs/MAPEO_SHEETS_CU005.md)): lee las tablas de la instancia, excluye las bajas aprobadas y, con una BD sin filas, muestra el estado vacío. Ya no se lee `BASE_DATOS_EMPIRIA`.
+**Datos.** Las instancias nuevas se crean sin filas de ejemplo; los datos de prueba viven en `tests/fixtures/` y solo los usan los tests y la vista local. **Reportes** usa el lector real (`obtenerDatosReportes(instancia, …)`, ver [mapeo CU-005](docs/MAPEO_SHEETS_CU005.md)): lee las tablas de la instancia, excluye las bajas aprobadas y, con una BD sin filas, muestra el estado vacío. Ya no se lee `BASE_DATOS_EMPIRIA`.
 
 **Desde el editor.** Las funciones privadas `Registro*_` toman la instancia de la Script Property `EMPIRIA_INSTANCIA_EDITOR` (ver la [guía de prueba](docs/PRUEBA_REGISTRO_CLASSROOM.md)).
 
@@ -40,8 +53,8 @@ Todos los endpoints de la app reciben el ID de la instancia como primer argument
 
 1. Copiar `src/` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar `drive` y `spreadsheets`.
 2. Abrir la URL sin parámetros: debe verse Config.
-3. Crear una instancia con la casilla de datos de ejemplo; abrir el enlace `?instancia=ID`.
-4. Comprobar Reportes con los investigadores `DEMO-`, Configuración (guardar `CICLO_VIGENTE`), Plantillas y un consolidado.
+3. Crear una instancia; abrir el enlace `?instancia=ID`.
+4. Comprobar Reportes (vacío hasta registrar investigadores), Configuración (guardar `CICLO_VIGENTE`), Plantillas y un consolidado.
 5. Borrar una pestaña de la BD, recargar y usar «Generar lo que falta».
 6. Con otra cuenta con acceso de lector, comprobar `PERMISO: solo lectura` al guardar.
 7. Fijar `EMPIRIA_INSTANCIA_EDITOR` y ejecutar `prepararPruebaRegistro_` desde el editor.
@@ -56,9 +69,9 @@ Al copiar esta versión al editor de Apps Script, incluye los HTML `Navegacion`,
 
 La explicación del funcionamiento está disponible en [Markdown](docs/EXPLICACION_ENTREGA_ALPINE.md) y [PDF](docs/EXPLICACION_ENTREGA_ALPINE.pdf): arquitectura, navegación, puente con Apps Script, carga, recorrido de ambos CUs y preguntas individuales.
 
-El servidor está separado en `Código.gs`, `Instancia.gs`, `InstanciaEstructura.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `BaseDatos.gs`, `Esquema.gs` (contrato de tablas, obligatorio) y los módulos `Registro*.gs` (solo desde el editor). Para preparar todos los GS y HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
+El servidor está separado en `Código.gs`, `Instancia.gs`, `InstanciaEstructura.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `Esquema.gs` (contrato de tablas, obligatorio) y los módulos `Registro*.gs` (solo desde el editor). Para preparar todos los GS y HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
 
-`servicios-rest/` (Spring Boot) queda en el repositorio **sin uso**: la aplicación ya no lo llama y no forma parte de las pruebas. Parámetros y catálogos viven en la instancia.
+Parámetros y catálogos viven en la instancia.
 
 ## Pruebas locales
 
@@ -73,7 +86,7 @@ npm run test:browser
 
 Las pruebas componen los HTML, ejecutan Alpine real y prueban los endpoints bajo dobles de los servicios de Google. No despliegan ni necesitan una cuenta de Google. GitHub Actions ejecuta estas comprobaciones al subir cambios y en los pull requests.
 
-La publicación es una simulación de Classroom; el acceso de demostración no autentica usuarios. El despliegue en Apps Script queda pospuesto. La configuración y los límites de esta demo están en la guía.
+La publicación es una simulación de Classroom; no hay inicio de sesión propio: la cuenta es la de Google que abre la aplicación. El despliegue en Apps Script queda pospuesto. La configuración y los límites de esta demo están en la guía.
 
 ## Registro y recolección con Sheets
 

@@ -1,13 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <title>Tareas · Empiria</title>
+  <?!= include('comun/Cabeza'); ?>
+  <!-- CA7b: datos de doGet (vista, ciclo, instancia, usuario…), serializados con jsonParaHtml_. -->
+  <script type="application/json" id="datos-servidor"><?!= datos ?></script>
+</head>
+<body x-data data-vista-activa="tareas" class="text-slate-800 antialiased h-screen flex overflow-hidden">
+  <div id="app-dashboard" class="flex-1 flex h-screen overflow-hidden w-full">
+    <?!= include('comun/Barra'); ?>
+    <main tabindex="-1" id="contenido-principal" class="flex-1 flex flex-col overflow-y-auto">
+      <?!= include('comun/Cabecera'); ?>
+      <div class="contenido-modulos p-8 flex-1 flex flex-col max-w-6xl mx-auto w-full">
         <!-- VISTA TAREAS -->
         
 <!-- INICIO: view-tareas -->
-        <div id="view-tareas" x-cloak x-show="$store.navegacion.vistaActual === 'tareas'" class="view-panel space-y-6 flex-1 flex flex-col justify-between">
+        <div id="view-tareas" class="view-panel space-y-6 flex-1 flex flex-col justify-between">
           <p class="reporte-nota">Demostración: la publicación se procesa en Apps Script y simula Google Classroom.</p>
           <p x-show="$store.tareas.cargandoPlantillas" role="status" class="reporte-nota"><i class="fa-solid fa-spinner spinner" aria-hidden="true"></i> Cargando plantillas…</p>
           <div x-show="$store.tareas.errorPlantillas" role="alert" class="reporte-alerta"><span x-text="$store.tareas.errorPlantillas"></span> <button type="button" class="filtro-pill" @click="$store.tareas.cargarPlantillas(true)" :disabled="$store.tareas.cargandoPlantillas">Reintentar plantillas</button></div>
           <p x-show="!$store.tareas.cargandoPlantillas && !$store.tareas.errorPlantillas && !$store.tareas.disponibles.length" role="status" class="reporte-nota">No hay plantillas disponibles para asignar una tarea.</p>
           <p x-show="$store.tareas.errorPublicacion" x-text="$store.tareas.errorPublicacion" role="alert" class="reporte-alerta"></p>
-          <div id="aviso-ciclo-cerrado" class="hidden aviso-ciclo-cerrado rounded-xl px-4 py-3 flex items-center space-x-3 fade-in">
+          <div id="aviso-ciclo-cerrado" x-cloak x-show="$store.ciclo.cerrado" class="aviso-ciclo-cerrado rounded-xl px-4 py-3 flex items-center space-x-3 fade-in">
             <i class="fa-solid fa-circle-info text-lg"></i>
             <span class="text-sm font-medium">El ciclo seleccionado está cerrado. Solo puede consultar la información. Para publicar nuevas actividades, seleccione el ciclo activo.</span>
           </div>
@@ -26,12 +40,12 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="flex items-center glass-input rounded-xl px-4 py-2.5">
                   <label for="input-ciclo-context" class="font-bold text-xs text-blue-700 w-20">Ciclo</label>
-                  <input id="input-ciclo-context" aria-label="Ciclo seleccionado" type="text" value="Ciclo 2026-II" readonly class="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none w-full">
+                  <input id="input-ciclo-context" aria-label="Ciclo seleccionado" type="text" :value="$store.ciclo.actual" readonly class="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none w-full">
                 </div>
 
                 <div class="flex items-center glass-input rounded-xl px-4 py-2.5">
                   <label for="input-clase-context" class="font-bold text-xs text-blue-700 w-20">Clase</label>
-                  <input id="input-clase-context" aria-label="Clase del ciclo" type="text" value="Investigadores 2026-II" readonly class="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none w-full">
+                  <input id="input-clase-context" aria-label="Clase del ciclo" type="text" :value="$store.tareas.clase" readonly class="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none w-full">
                 </div>
               </div>
 
@@ -103,7 +117,7 @@
           </div>
 
           <div class="flex justify-end pt-4">
-            <button id="btn-asignar-tarea" :disabled="$store.tareas.cargandoPlantillas || $store.tareas.publicando || $store.tareas.cicloCerrado" onclick="toggleFormTarea(true)" class="glass-card hover:bg-blue-50 border border-blue-200 text-blue-700 font-bold px-6 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-sm transition-all transform active:scale-95">
+            <button id="btn-asignar-tarea" :disabled="$store.tareas.cargandoPlantillas || $store.tareas.publicando || $store.ciclo.cerrado" :class="{ 'btn-disabled': $store.ciclo.cerrado }" onclick="toggleFormTarea(true)" class="glass-card hover:bg-blue-50 border border-blue-200 text-blue-700 font-bold px-6 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-sm transition-all transform active:scale-95">
               <span>Asignar tarea</span>
               <i class="fa-solid fa-circle-plus text-lg text-blue-700"></i>
             </button>
@@ -111,7 +125,9 @@
         </div>
         
 <!-- FIN: view-tareas -->
-
+      </div>
+    </main>
+  </div>
   <!-- MODAL ÉXITO -->
   
 <!-- INICIO: modal-exito -->
@@ -133,3 +149,10 @@
   </div>
   
 <!-- FIN: modal-exito -->
+
+  <?!= include('vistas/partes/CondicionesPrueba'); ?>
+  <?!= include('comun/Base'); ?>
+  <?!= include('scripts/partes/Tareas'); ?>
+  <?!= include('scripts/Tareas'); ?>
+</body>
+</html>

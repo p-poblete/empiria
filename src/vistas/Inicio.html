@@ -1,30 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <title>Inicio · Empiria</title>
+  <?!= include('comun/Cabeza'); ?>
+  <!-- CA7b: datos de doGet (vista, ciclo, instancia, usuario…), serializados con jsonParaHtml_. -->
+  <script type="application/json" id="datos-servidor"><?!= datos ?></script>
+</head>
+<body x-data data-vista-activa="inicio" class="text-slate-800 antialiased h-screen flex overflow-hidden">
+  <div id="app-dashboard" class="flex-1 flex h-screen overflow-hidden w-full">
+    <?!= include('comun/Barra'); ?>
+    <main tabindex="-1" id="contenido-principal" class="flex-1 flex flex-col overflow-y-auto">
+      <?!= include('comun/Cabecera'); ?>
+      <div class="contenido-modulos p-8 flex-1 flex flex-col max-w-6xl mx-auto w-full">
         <!-- VISTA INICIO -->
         
 <!-- INICIO: view-inicio -->
-        <div id="view-inicio" x-cloak x-show="$store.navegacion.vistaActual === 'inicio'" class="view-panel fade-in space-y-6">
+        <div id="view-inicio" class="view-panel fade-in space-y-6">
           <div class="glass-card rounded-2xl p-8">
             <p class="text-xs font-semibold text-blue-700 mb-3">TU ESPACIO DE INVESTIGACIÓN</p>
             <h2 class="text-2xl font-bold text-slate-900 mb-2">Bienvenido a Empiria</h2>
             <p class="text-sm text-slate-600 max-w-xl">Organiza los ciclos, prepara tus actividades y consulta la producción científica desde un mismo lugar.</p>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <button type="button" @click="$store.navegacion.navegar('tareas')" class="acceso-modulo glass-card">
+            <a :href="urlVista('tareas')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-list-check text-blue-700 mr-2" aria-hidden="true"></i>Asignar actividades</strong><small>Prepara tareas para el ciclo seleccionado.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
-            </button>
-            <button type="button" @click="$store.navegacion.navegar('plantillas')" class="acceso-modulo glass-card">
+            </a>
+            <a :href="urlVista('plantillas')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-file-excel text-blue-700 mr-2" aria-hidden="true"></i>Biblioteca de plantillas</strong><small>Consulta y organiza tus documentos base.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
-            </button>
-            <button type="button" @click="$store.navegacion.navegar('reportes')" class="acceso-modulo glass-card">
+            </a>
+            <a :href="urlVista('reportes')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-chart-pie text-blue-700 mr-2" aria-hidden="true"></i>Reportes de investigación</strong><small>Revisa indicadores, investigadores y publicaciones.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
-            </button>
-            <button type="button" @click="$store.navegacion.navegar('clases')" class="acceso-modulo glass-card">
+            </a>
+            <a :href="urlVista('clases')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-chalkboard-user text-blue-700 mr-2" aria-hidden="true"></i>Clases de investigación</strong><small>Accede al espacio de gestión de clases.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
-            </button>
+            </a>
           </div>
         </div>
         
 <!-- FIN: view-inicio -->
+      </div>
+    </main>
+  </div>
+
+  <?!= include('comun/Base'); ?>
+
+</body>
+</html>

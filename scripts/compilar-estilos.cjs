@@ -1,11 +1,11 @@
-// Compila Tailwind y lo envuelve en src/estilos/Tailwind.html para include('Tailwind').
+// Compila Tailwind y lo envuelve en src/comun/Tailwind.html para include('comun/Tailwind').
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const raiz = path.join(__dirname, '..');
 const cli = require.resolve('tailwindcss/lib/cli.js');
-const destino = path.join(raiz, 'src/estilos/Tailwind.html');
+const destino = path.join(raiz, 'src/comun/Tailwind.html');
 
 function generar() {
   const css = execFileSync(process.execPath, [cli, '-c', 'tailwind.config.cjs', '--minify'], { cwd: raiz, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -17,7 +17,7 @@ function generar() {
 if (require.main === module) {
   const salida = generar();
   fs.writeFileSync(destino, salida);
-  console.log('src/estilos/Tailwind.html: ' + (salida.length / 1024).toFixed(1) + ' KB');
+  console.log('src/comun/Tailwind.html: ' + (salida.length / 1024).toFixed(1) + ' KB');
 }
 
 module.exports = { generar, destino };

@@ -1,0 +1,16 @@
+<!-- Cabeza común: metadatos, estilos (Tailwind, Font Awesome y fuentes) y Alpine. -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F0F7FC">
+<?!= include('comun/Estilos'); ?>
+<!-- Versión fija; defer permite registrar los stores antes del inicio de Alpine. -->
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+<script>
+  // Tema antes de pintar: preferencia guardada o, en su defecto, la del sistema.
+  (function () {
+    var tema = null;
+    try { tema = localStorage.getItem('empiria-tema'); } catch (e) { /* almacenamiento no disponible */ }
+    if (tema !== 'oscuro' && tema !== 'claro') tema = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+    document.documentElement.setAttribute('data-theme', tema === 'oscuro' ? 'dark' : 'light');
+  })();
+</script>

@@ -58,7 +58,7 @@ test('CA5: consultarInstancia extrae, valida y solo da URL si es ok', () => {
   assert.equal(r.id, ID);
   assert.equal(r.estado, 'incompleta');
   assert.equal(r.url, undefined);
-  s.validarInstancia_ = id => ({ estado: 'ok', nombre: 'N', editable: true, faltantes: [], invalidos: [], ids: {} });
+  s.validarInstancia_ = () => ({ estado: 'ok', nombre: 'N', editable: true, faltantes: [], invalidos: [], ids: {} });
   assert.equal(s.consultarInstancia(ID).url, 'https://script.google.com/macros/s/X/exec?instancia=' + ID);
 });
 
@@ -67,34 +67,36 @@ test('CA1/CA2: doGet sirve Config sin instancia o con una no válida', () => {
   const casos = [[undefined, 'sin_instancia'], [{ parameter: {} }, 'sin_instancia'], [{ parameter: { instancia: 'corto' } }, 'formato'], [{ parameter: { instancia: 'Z'.repeat(25) } }, 'sin_acceso'], [{ parameter: { instancia: ID } }, 'incompleta']];
   casos.forEach(([e, estado], i) => {
     s.doGet(e);
-    assert.equal(servida[i].plantilla.nombre, 'Config');
+    assert.equal(servida[i].plantilla.nombre, 'vistas/Config');
     assert.equal(servida[i].titulo, 'Configuración de Empiria');
-    assert.equal(JSON.parse(servida[i].plantilla.motivo).estado, estado);
-    assert.equal(servida[i].plantilla.configuracionInicial, undefined);
+    const datos = JSON.parse(servida[i].plantilla.datos);
+    assert.equal(datos.motivo.estado, estado);
+    assert.equal(datos.configuracionInicial, undefined);
   });
 });
 
-test('CA4 (ruta): con estado ok doGet sirve Index con la instancia inyectada', () => {
+test('CA4 (ruta): con estado ok doGet sirve la página inicio con la instancia inyectada', () => {
   const { s, servida } = entorno();
-  s.validarInstancia_ = id => ({ estado: 'ok', nombre: 'Mi instancia', editable: true, faltantes: [], invalidos: [], ids: {} });
+  s.validarInstancia_ = () => ({ estado: 'ok', nombre: 'Mi instancia', editable: true, faltantes: [], invalidos: [], ids: {} });
   s.doGet({ parameter: { instancia: ID } });
-  assert.equal(servida[0].plantilla.nombre, 'Index');
-  assert.equal(JSON.parse(servida[0].plantilla.instancia).id, ID);
-  assert.ok(servida[0].plantilla.configuracionInicial);
+  assert.equal(servida[0].plantilla.nombre, 'vistas/Inicio');
+  const datos = JSON.parse(servida[0].plantilla.datos);
+  assert.equal(datos.instancia.id, ID);
+  assert.ok(datos.configuracionInicial);
 });
 
-test('Config incluye Reactivos y no depende de EMPIRIA_INSTANCIA', () => {
+test('Config incluye comun/Cabeza y comun/Base y no depende de la instancia', () => {
   const html = fs.readFileSync(path.join(raiz, 'src/vistas/Config.html'), 'utf8');
-  assert.match(html, /include\('Reactivos'\)/);
-  assert.match(html, /include\('Estilos'\)/);
+  assert.match(html, /include\('comun\/Base'\)/);
+  assert.match(html, /include\('comun\/Cabeza'\)/);
   assert.match(html, /consultarInstancia/);
-  assert.doesNotMatch(html, /EMPIRIA_INSTANCIA/);
+  assert.doesNotMatch(html, /datosServidor\.instancia|EMPIRIA_INSTANCIA/);
 });
 
 // ---- Corte 2: creación, validación completa y reparación ----
 function creada(nombre = 'Prueba') {
   const e = entorno();
-  const r = e.s.crearInstancia(nombre, false);
+  const r = e.s.crearInstancia(nombre);
   return Object.assign(e, { r, id: r.id });
 }
 const nombresHojas = libro => libro.hojas.map(h => h.nombre);
@@ -130,10 +132,10 @@ test('CA6: crear genera la estructura completa y validar da ok con enlace', () =
 test('CA6: el nombre vacío o de más de 80 caracteres se rechaza sin crear nada', () => {
   const { s, drive } = entorno();
   const antes = drive.carpetas.size;
-  ['', '   ', null, 'x'.repeat(81)].forEach(n => assert.match(mensaje(() => s.crearInstancia(n, false)), /^INSTANCIA: el nombre/));
+  ['', '   ', null, 'x'.repeat(81)].forEach(n => assert.match(mensaje(() => s.crearInstancia(n)), /^INSTANCIA: el nombre/));
   assert.equal(drive.carpetas.size, antes);
   assert.equal(drive.archivos.size, 0);
-  assert.equal(s.crearInstancia('x'.repeat(80), false).estado, 'ok');
+  assert.equal(s.crearInstancia('x'.repeat(80)).estado, 'ok');
 });
 
 test('CA3: carpeta incompleta lista faltantes; CA7: reparar recrea solo la pestaña borrada', () => {
@@ -200,7 +202,7 @@ test('CA7b: ambigua (dos bases de datos) y ajena se rechazan sin tocar nada', ()
   assert.equal(a.drive.estado.escrituras, antes);
 
   const b = creada();
-  const otra = b.s.crearInstancia('Otra', false);
+  const otra = b.s.crearInstancia('Otra');
   const sys = b.drive.libroPorNombre(b.id, 'Empiria_Base_de_Datos').api.getSheetByName('SYS - Instancia');
   sys.getRange(3, 2).setValue(otra.id);
   assert.equal(b.s.validarInstancia_(b.id).estado, 'ajena');
@@ -221,14 +223,16 @@ test('CA10b: con acceso de lector validar marca editable=false y reparar da PERM
   assert.equal(drive.estado.escrituras, antes);
 });
 
-test('CA4: doGet con instancia creada sirve Index con id, nombre y editable reales', () => {
+test('CA4: doGet con instancia creada inyecta id, nombre, editable, correo y urlApp reales', () => {
   const { s, servida, id, drive } = creada('Grupo A');
   s.doGet({ parameter: { instancia: id } });
-  assert.equal(servida[0].plantilla.nombre, 'Index');
+  assert.equal(servida[0].plantilla.nombre, 'vistas/Inicio');
   const plantillas = [...drive.carpetas.values()].find(c => c.padre === id && c.nombre === 'Plantillas').id;
-  assert.deepEqual(JSON.parse(servida[0].plantilla.instancia), { id, nombre: 'Empiria · Grupo A', editable: true,
-    urlPlantillas: 'https://drive.google.com/drive/folders/' + plantillas, urlConfiguracion: 'https://script.google.com/macros/s/X/exec' });
-  const inicial = JSON.parse(servida[0].plantilla.configuracionInicial);
+  const datos = JSON.parse(servida[0].plantilla.datos);
+  assert.deepEqual(datos.instancia, { id, nombre: 'Empiria · Grupo A', editable: true, urlPlantillas: 'https://drive.google.com/drive/folders/' + plantillas });
+  assert.equal(datos.urlApp, 'https://script.google.com/macros/s/X/exec');
+  assert.deepEqual(datos.usuario, { correo: 'u@example.com' });
+  const inicial = datos.configuracionInicial;
   assert.equal(inicial.disponible, true);
   assert.deepEqual(inicial.datos.parametros.map(p => [p.codigo, p.valor, p.editable]), [['CICLO_VIGENTE', '2026-II', true]]);
 });
@@ -237,8 +241,8 @@ test('CA3: doGet con instancia incompleta sirve Config con faltantes, invalidos 
   const { s, servida, id, drive } = creada();
   drive.libroPorNombre(id, 'Empiria_Base_de_Datos').api.deleteSheet(drive.libroPorNombre(id, 'Empiria_Base_de_Datos').api.getSheetByName('SYS - Errores'));
   s.doGet({ parameter: { instancia: id } });
-  const m = JSON.parse(servida[0].plantilla.motivo);
-  assert.equal(servida[0].plantilla.nombre, 'Config');
+  const m = JSON.parse(servida[0].plantilla.datos).motivo;
+  assert.equal(servida[0].plantilla.nombre, 'vistas/Config');
   assert.equal(m.estado, 'incompleta');
   assert.equal(m.editable, true);
   assert.equal(m.faltantes.length, 1);
@@ -249,11 +253,11 @@ test('crear y reparar se serializan con LockService.getUserLock', () => {
   const original = e.s.LockService.getUserLock;
   let activo = 0, usos = 0;
   e.s.LockService = { getUserLock: () => ({ waitLock() { activo++; usos++; if (activo > 1) throw new Error('timeout'); }, releaseLock() { activo--; } }) };
-  e.s.crearInstancia('X', false);
+  e.s.crearInstancia('X');
   assert.equal(usos, 1);
   assert.equal(activo, 0);
   e.s.LockService = { getUserLock: () => ({ waitLock() { throw new Error('timeout'); }, releaseLock() { throw new Error('no debe liberarse'); } }) };
-  assert.equal(mensaje(() => e.s.crearInstancia('Y', false)), 'INSTANCIA: operación en curso');
+  assert.equal(mensaje(() => e.s.crearInstancia('Y')), 'INSTANCIA: operación en curso');
   assert.equal(mensaje(() => e.s.repararInstancia('Z'.repeat(25))), 'INSTANCIA: operación en curso');
   assert.ok(original);
 });

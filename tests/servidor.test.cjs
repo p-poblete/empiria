@@ -68,15 +68,20 @@ test('reportes: condiciones de prueba de estructura y repositorio', () => {
   assert.throws(() => s.obtenerDatosReportes(id, { condicion: 'repositorio' }), /REPOSITORIO/);
 });
 
-test('composición Apps Script y sintaxis de todos los bloques del cliente', () => {
-  const html = paginaCompuesta();
-  assert.ok(!html.includes('<?!='));
-  let cuenta = 0;
-  for (const bloque of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-    new vm.Script(bloque[1]);
-    cuenta++;
+test('composición Apps Script y sintaxis de todos los bloques del cliente de cada página', () => {
+  const { s } = servidorConInstancia();
+  const paginas = Object.keys(s.VISTAS_).map(vista => paginaCompuesta({ servidor: s, vista }));
+  paginas.push(paginaCompuesta({ servidor: s, motivo: { estado: 'sin_instancia', id: '', nombre: '', editable: false, faltantes: [], invalidos: [] } }));
+  for (const html of paginas) {
+    assert.ok(!html.includes('<?'));
+    let cuenta = 0;
+    for (const bloque of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/application\/json/.test(bloque[1])) { JSON.parse(bloque[2]); cuenta++; continue; }
+      new vm.Script(bloque[2]);
+      cuenta++;
+    }
+    assert.ok(cuenta >= 4);
   }
-  assert.ok(cuenta >= 8);
 });
 
 test('el ciclo publicable sigue a CICLO_VIGENTE de la instancia', () => {
@@ -153,7 +158,7 @@ const filaCatalogo = (drive, id, catalogo, ciclo) => {
 };
 
 test('CA10: contexto con ciclos, clases y tareas; estado derivado de CICLO_VIGENTE', () => {
-  const { s, id, drive } = servidorConInstancia();
+  const { s, id } = servidorConInstancia();
   s.publicarActividadDemo(id, actividad(), opciones);
   let c = JSON.parse(JSON.stringify(s.obtenerContextoTareas(id)));
   assert.deepEqual(c.ciclos.map(x => [x.nombre, x.estado, x.fechaFin]), [['Ciclo 2026-II', 'ACTIVO', '2026-12-31'], ['Ciclo 2026-I', 'CERRADO', '2026-06-30'], ['Ciclo 2025-II', 'CERRADO', '2025-12-31']]);

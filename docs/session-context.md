@@ -1,3 +1,12 @@
+# Estado vigente — fase 1 de calidad (2026-12-06)
+
+- Fase 1 cerrada en `feat/calidad`: ESLint 10 + clasp 3.4 + `src/appsscript.json`; sin login ni demo (fixtures en `tests/fixtures/`); multipágina por URL (instancia/vista/ciclo; `src/comun`, `vistas/partes`, scripts por vista).
+- Desviaciones aceptadas por Piero: Inicio/Ciclo/Clases sin script propio; lógica de FlujosTareas en `scripts/Tareas.html`; selector de ciclo local en Reportes. Piero omitió las revisiones censor/minos.
+- Verificado: `npm test` 91/91 con lint; navegador local 31/31 con Chromium (`EMPIRIA_CHROMIUM_PATH=~/.cache/ms-playwright/chromium_headless_shell-1243/*/chrome-headless-shell`; el de la versión instalada de Playwright no está descargado). Apps Script real: `npm run subir` (clasp push --force, proyecto GCC_SI_Maquetado, API de Apps Script activada); las 7 vistas cargan en /dev con instancia de prueba «Empiria prueba 2026-12-06» sin errores propios de consola.
+- El editor remoto ya no tiene `EmpiriaRegistro.js`; su configuración privada queda en `~/Respaldos/empiria-apps-script-20261206`.
+- Menores visuales pendientes: h1 pegado arriba en Reportes/Configuración a 1280 px; en Reportes a 390 px, aviso «No hay investigadores…» cortado y pestaña «Por carrera y línea…» partida.
+- Siguiente: fase 2 (instancia por ciclo y esquema JSON; ver `docs/plan-entrega-final.md`).
+
 # Estado vigente — instancias Drive (2026-12-03)
 
 Rama `feat/instancias`, sin fusionar ni push. Spec completa en `docs/spec.md`, ejecutada con `/minerva`. Cortes 1, 2, 3, 4, 4b y 5 aprobados, una iteración cada uno.

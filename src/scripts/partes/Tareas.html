@@ -1,0 +1,77 @@
+<!-- Estado reactivo compartido por Tareas y Plantillas (CU-002): catálogo de plantillas y contexto. -->
+<script>
+  document.addEventListener('alpine:init', function() {
+    Alpine.store('tareas', {
+      formulario: null,
+      plantillas: [], cargandoPlantillas: false, errorPlantillas: '', cargadas: false, omitidas: 0, solicitud: 0,
+      publicando: false, cancelando: false, errorPublicacion: '',
+      // CA10: ciclos, clases y tareas de la instancia (obtenerContextoTareas).
+      contexto: { ciclos: [], clases: {}, tareas: [] }, errorContexto: '', solicitudContexto: 0,
+      init: function() { this.reiniciarFormulario(); },
+      reiniciarFormulario: function() {
+        this.formulario = { titulo: '', descripcion: '', fecha: '', hora: '23:59', plantillaId: '', hojaInicial: '', hojaFinal: '' };
+      },
+      // El ciclo es el de la página (store ciclo de comun/Base).
+      get ciclo() { return Alpine.store('ciclo').actual; },
+      // Nombre de la clase del ciclo según el contexto de la instancia.
+      get clase() {
+        var clase = this.contexto.clases[this.ciclo];
+        return clase ? clase.nombre : 'Sin clase asignada';
+      },
+      // Subcarpeta Plantillas de la instancia, resuelta por el servidor en doGet.
+      get urlCarpetaPlantillas() {
+        var url = datosServidor.instancia && datosServidor.instancia.urlPlantillas;
+        return /^https:\/\/drive\.google\.com\/drive\/folders\/[A-Za-z0-9_-]+$/.test(url || '') ? url : '';
+      },
+      cargarContexto: async function() {
+        var solicitud = ++this.solicitudContexto;
+        try {
+          var r = await llamarServidor('obtenerContextoTareas', []);
+          if (solicitud !== this.solicitudContexto) return;
+          if (!r || !Array.isArray(r.ciclos) || !r.clases || typeof r.clases !== 'object' || !Array.isArray(r.tareas)) throw new Error('Contexto de tareas inválido.');
+          this.contexto = r;
+          this.errorContexto = '';
+        } catch (error) {
+          if (solicitud !== this.solicitudContexto) return;
+          this.contexto = { ciclos: [], clases: {}, tareas: [] };
+          this.errorContexto = String(error.message || error);
+        }
+      },
+      // CA12: tras publicar o cancelar, «en uso» y el duplicado reflejan la BD.
+      recargarTrasOperacion: function() {
+        this.cargarPlantillas(true);
+        this.cargarContexto();
+      },
+      get disponibles() {
+        var ciclo = this.ciclo;
+        return this.plantillas.filter(function(p) { return p.estado === 'disponible' || (p.estado === 'en_uso' && p.cicloAsociado === ciclo); });
+      },
+      get ayudaHojas() {
+        var id = this.formulario.plantillaId;
+        var plantilla = this.plantillas.find(function(p) { return p.id === id; });
+        return plantilla ? 'Hojas disponibles, en orden: ' + plantilla.hojas.join(' → ') + '. Puede seleccionar una sola hoja usando el mismo nombre en ambos extremos.' : 'Seleccione una plantilla para consultar sus hojas disponibles.';
+      },
+      // Lee la carpeta Plantillas/ de la instancia; sin `forzar` no repite una carga ya hecha o en curso.
+      cargarPlantillas: async function(forzar) {
+        if (!forzar && (this.cargandoPlantillas || this.cargadas)) return;
+        var solicitud = ++this.solicitud;
+        this.cargandoPlantillas = true;
+        this.errorPlantillas = '';
+        try {
+          var respuesta = await llamarServidor('obtenerPlantillasTarea', []);
+          if (solicitud !== this.solicitud) return;
+          if (!respuesta || !Array.isArray(respuesta.plantillas) || respuesta.plantillas.some(function(p) { return !p || !p.id || !p.nombre || !Array.isArray(p.hojas); })) throw new Error('Catálogo de plantillas inválido.');
+          this.plantillas = respuesta.plantillas;
+          this.omitidas = Number(respuesta.omitidas) || 0;
+          this.cargadas = true;
+          var elegida = this.formulario.plantillaId;
+          if (!this.disponibles.some(function(p) { return p.id === elegida; })) this.formulario.plantillaId = '';
+        } catch (error) {
+          if (solicitud === this.solicitud) this.errorPlantillas = String(error.message || error);
+        } finally {
+          if (solicitud === this.solicitud) this.cargandoPlantillas = false;
+        }
+      }
+    });
+  });
+</script>
