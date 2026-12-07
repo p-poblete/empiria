@@ -233,7 +233,7 @@ function aplicarAtributosColumnasInstancia_(hoja, def) {
     var regla = null;
     if (a.catalogo) regla = SpreadsheetApp.newDataValidation().requireValueInList((def.catalogos || {})[a.catalogo] || [], true).setAllowInvalid(false).build();
     else if (a.tipo === 'fecha') regla = SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(false).build();
-    else if (a.tipo === 'numero') regla = SpreadsheetApp.newDataValidation().requireNumber().setAllowInvalid(false).build();
+    else if (a.tipo === 'numero') regla = SpreadsheetApp.newDataValidation().requireNumberBetween(-Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER).setAllowInvalid(false).build();
     else rango.setNumberFormat('@');
     if (regla) rango.setDataValidation(regla);
     if (a.oculta) hoja.hideColumns(i + 1, 1);
@@ -271,7 +271,8 @@ function sincronizarPestanasInstancia_(libro, defs) {
 // Devuelve los nombres de las pestañas que no existían.
 function regenerarRegistroInstancia_(libro, defs, version) {
   var nombres = defs.map(function(d) { return d.nombre; });
-  var inicial = libro.getSheets()[0];
+  // Por ID: la primera pestaña puede ser una R - … que se borra y se recrea abajo.
+  var idInicial = libro.getSheets()[0].getSheetId();
   var creadas = [];
   defs.forEach(function(def) {
     if (def.exacta || libro.getSheetByName(def.nombre)) return;
@@ -293,6 +294,7 @@ function regenerarRegistroInstancia_(libro, defs, version) {
     var fila = tabla.filas.find(function(f) { return f.Campo === 'Versión de esquema'; });
     if (fila) escribirCeldaTablaInstancia_(tabla, fila._fila, 'Valor', String(version));
   }
+  var inicial = libro.getSheets().filter(function(h) { return h.getSheetId() === idInicial; })[0];
   borrarHojaInicialInstancia_(libro, inicial, defs);
   return creadas;
 }

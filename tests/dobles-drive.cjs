@@ -62,6 +62,7 @@ function crearDrive(opciones = {}) {
   }
   const raiz = crearCarpeta('Mi unidad', null);
 
+  let contadorHojas = 0;
   function crearHoja(libro, nombre) {
     const celdas = new Map();
     const h = { nombre, oculta: false, maxFilas: 1000, maxColumnas: 26, ocultas: [], formatos: [], formatosColumna: [], validaciones: [], celdas };
@@ -92,6 +93,10 @@ function crearDrive(opciones = {}) {
       }
     };
     h.libro = libro;
+    h.id = ++contadorHojas;
+    h.api.getSheetId = () => h.id;
+    // Como Apps Script: una pestaña borrada no se puede volver a usar.
+    h.api = new Proxy(h.api, { get(o, k) { if (h.borrada) throw new Error('No se encontró la hoja ' + h.id + '.'); return o[k]; } });
     return h;
   }
   function crearLibro(nombre, idFijo) {
@@ -103,7 +108,7 @@ function crearDrive(opciones = {}) {
       getSheets: () => libro.hojas.map(h => h.api),
       getSheetByName: n => (libro.hojas.find(h => h.nombre === n) || {}).api || null,
       insertSheet(n) { const h = crearHoja(libro, n); libro.hojas.push(h); return h.api; },
-      deleteSheet(api) { libro.hojas = libro.hojas.filter(h => h.api !== api); }
+      deleteSheet(api) { libro.hojas = libro.hojas.filter(h => { if (h.api === api) h.borrada = true; return h.api !== api; }); }
     };
     libro.api.insertSheet('Hoja 1');
     libros.set(id, libro);
@@ -121,7 +126,7 @@ function crearDrive(opciones = {}) {
     flush() {},
     ProtectionType: { SHEET: 'SHEET', RANGE: 'RANGE' },
     openById(id) { if (!libros.has(id)) throw new Error('No encontrado'); return libros.get(id).api; },
-    newDataValidation: () => { const v = { lista: null, tipo: null }; const b = { requireValueInList(l) { v.lista = l; v.tipo = 'lista'; return b; }, requireDate() { v.tipo = 'fecha'; return b; }, requireNumber() { v.tipo = 'numero'; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
+    newDataValidation: () => { const v = { lista: null, tipo: null }; const b = { requireValueInList(l) { v.lista = l; v.tipo = 'lista'; return b; }, requireDate() { v.tipo = 'fecha'; return b; }, requireNumberBetween() { v.tipo = 'numero'; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
   };
   return {
     DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, // `estado.correo` fija la cuenta de la sesión; `estado.propietario`, el dueño de las carpetas.

@@ -585,7 +585,8 @@ function abrirCicloBloqueado_(instancia, d) {
   var tabla = leerTablaInstancia_(raiz.libro.getSheetByName('SYS - Ciclos'), COLUMNAS_SYS_CICLOS_);
   var fila = { 'ID ciclo': idCiclo, 'Nombre': 'Ciclo ' + idCiclo, 'Estado': 'ACTIVO', 'Fecha inicio': inicio, 'Fecha fin': fin, 'ID carpeta': carpeta.getId(), 'Fecha apertura': new Date().toISOString() };
   fila._fila = escribirFilaTablaInstancia_(tabla, fila);
-  completarCicloInstancia_(raiz, cicloDesdeFila_(fila), esquema);
+  try { completarCicloInstancia_(raiz, cicloDesdeFila_(fila), esquema); }
+  catch (e) { throw new Error('INSTANCIA: la apertura del ciclo se interrumpió (' + (e && e.message ? e.message : e) + '). Pulsa «Comprobar» y usa «Generar lo que falta»', { cause: e }); }
   return respuestaInstancia_(instancia);
 }
 

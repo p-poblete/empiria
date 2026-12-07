@@ -585,3 +585,14 @@ test('CA18: lectores leen y validan pero no escriben; formato, acceso y estados 
   v1.s.LockService = { getUserLock: () => ({ waitLock() { throw new Error('timeout'); }, releaseLock() { throw new Error('no debe liberarse'); } }) };
   assert.equal(mensaje(() => v1.s.guardarEsquema(ID, '{}')), 'INSTANCIA: operación en curso');
 });
+
+test('CA20: guardar y aplicar con una R - … como primera pestaña del registro (orden real de Apps Script)', () => {
+  const { s, drive, id } = conCiclo();
+  const registro = registroDe(drive, id);
+  const i = registro.hojas.findIndex(h => /^R - /.test(h.nombre));
+  registro.hojas.unshift(...registro.hojas.splice(i, 1));
+  const r = s.guardarEsquema(id, JSON.stringify(conColumna(esquemaTexto(drive, id), { nombre: 'DOI', tipo: 'url' })));
+  assert.equal(r.instancia.estado, 'ok');
+  assert.ok(encabezados(registro.api.getSheetByName('R - Journal')).includes('DOI'));
+  assert.ok(encabezados(bdDe(drive, id).api.getSheetByName('DB - Journal')).includes('DOI'));
+});

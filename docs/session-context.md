@@ -1,3 +1,10 @@
+# Prueba real en Apps Script (2026-12-06, noche)
+
+- Subido con `npx clasp push --force` (sin `--force`, clasp salta la subida al cambiar el manifiesto). CA22 aprobado en real con la cuenta institucional: raíz nueva «Empiria · Prueba fase 3 (2026-12-06)» → ciclo 2026-II → 7 vistas sin errores de consola → columna «Prueba CA22» en `R - Semilleros` y `DB - Semilleros`.
+- Tres fallos reales corregidos (163/163): `requireNumber` no existe en Apps Script (ahora `requireNumberBetween`); `abrirCiclo` interrumpido indica «Comprobar» → «Generar lo que falta»; `regenerarRegistroInstancia_` usaba una pestaña inicial ya borrada (ahora por ID). El doble de hojas lanza error al usar una pestaña borrada, como Apps Script.
+- Pendiente conocido: `guardarEsquema` guarda `esquema.json` antes de aplicar; si aplicar falla, la versión ya subió.
+- Siguiente: recorrido con Classroom (clase de prueba + segunda cuenta como alumno para entrega → recolección → reporte); después fase 4.
+
 # Estado vigente — fase 3: flujos reales (2026-12-06)
 
 - Fase 3 en `feat/flujos-reales`, spec `docs/spec-flujos-reales.md`, ejecutada con /minerva. Cortes aprobados: 1 Acceso y roles, 2 Ciclo, 3 Clases, 4 CU-002 real, 5 Recolección, 6 Multiciclo. El corte 5 necesitó 2 iteraciones: la huella base64 a veces empezaba por «-» y se escapaba con «'»; ahora lleva prefijo «h». Revisión final: minos sin bloqueantes; cerbero sin hallazgos críticos ni altos.
