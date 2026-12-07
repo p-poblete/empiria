@@ -9,7 +9,6 @@
     "subir": "clasp push",
     "test:browser": "node tests/navegador.cjs",
     "preview": "node scripts/preview.cjs",
-    "preparar:registro": "node scripts/preparar-prueba-registro.cjs",
     "build:css": "node scripts/compilar-estilos.cjs",
     "build:esquema": "node scripts/compilar-esquema.cjs"
   },

@@ -1,3 +1,5 @@
+> Obsoleto (corte 5 de flujos reales): `RegistroPrueba.gs`, `npm run preparar:registro`, `EMPIRIA_ADMINISTRADORES` y `EMPIRIA_INSTANCIA_EDITOR` se retiraron. La recolección se hace desde Tareas.
+
 # Prueba individual de registro con Classroom
 
 ## Estado

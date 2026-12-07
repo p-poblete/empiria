@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <title>Acceso denegado · Empiria</title>
+  <?!= include('comun/Cabeza'); ?>
+  <!-- CA3: la cuenta no tiene rol en la instancia; solo se expone su nombre ({ instancia: { nombre }, usuario: { correo } }). -->
+  <script type="application/json" id="datos-servidor"><?!= datos ?></script>
+</head>
+<body x-data="{ datos: JSON.parse(document.getElementById('datos-servidor').textContent) }" class="text-slate-800 antialiased min-h-screen flex items-start justify-center p-4">
+  <main class="glass-card rounded-2xl p-8 max-w-lg w-full my-auto break-words space-y-4 border border-slate-200 shadow-lg">
+    <header>
+      <h1 class="marca-editorial" translate="no">Empiria</h1>
+      <h2 class="text-lg font-bold text-slate-900 mt-1">Acceso denegado</h2>
+    </header>
+    <p class="text-sm text-slate-700">Esta cuenta no tiene acceso a la instancia <strong id="nombre-instancia" x-text="datos.instancia.nombre"></strong>.</p>
+    <p class="text-sm text-slate-700">Cuenta: <strong id="cuenta-usuario" x-text="datos.usuario.correo || 'sin correo visible'"></strong></p>
+    <p id="aviso-acceso" role="alert" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Pide al director que te añada en <span class="whitespace-nowrap">SYS - Usuarios</span>.</p>
+  </main>
+</body>
+</html>

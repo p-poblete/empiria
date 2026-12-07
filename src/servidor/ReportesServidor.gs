@@ -1,11 +1,8 @@
 // INICIO: Consulta y validación de datos para reportes
 // CU-005 real: lee las tablas DB - … y SYS - … de la instancia (docs/MAPEO_SHEETS_CU005.md).
 // FA-012: ESTRUCTURA: pestaña ausente o encabezados alterados. FA-013: REPOSITORIO: fallo de acceso.
-function obtenerDatosReportes(instancia, ciclo, opciones) {
+function obtenerDatosReportes(instancia, ciclo) {
   var abierta = abrirInstanciaCiclo_(instancia, ciclo);
-  // Condiciones del prototipo: la petición sigue atravesando google.script.run.
-  if (opciones && opciones.condicion === 'estructura') throw new Error('ESTRUCTURA: condición de prueba activa.');
-  if (opciones && opciones.condicion === 'repositorio') throw new Error('REPOSITORIO: condición de prueba activa.');
   var investigadores = leerInvestigadoresInstancia_(abierta);
   return { investigadores: investigadores };
 }
@@ -164,3 +161,40 @@ function leerInvestigadoresInstancia_(abierta) {
 }
 
 // FIN: Consulta y validación de datos para reportes
+
+// INICIO: CU-005 · Comparativo entre ciclos (CA26)
+// Recorre SYS - Ciclos y cuenta, por ciclo, las filas de cada DB - … del esquema y los investigadores
+// Verificada de SYS - Personas. Un dato que no se pudo leer es null (nunca 0); un ciclo cuya BD no
+// se abre sale con `error` y no rompe el resto. Lo ven director y lector.
+function obtenerComparativoCiclos(instancia) {
+  var abierta = abrirInstancia_(instancia);
+  var tablas = pestanasCicloInstancia_(expandirEsquema_(esquemaInstancia_(abierta))).bd
+    .filter(function(d) { return /^DB - /.test(d.nombre); }).map(function(d) { return d.nombre; });
+  var ciclos = leerCiclosInstancia_(abierta).map(function(c) {
+    var r = { id: c.id, nombre: c.nombre, estado: c.estado, error: '', filas: {}, investigadores: null };
+    tablas.forEach(function(t) { r.filas[t] = null; });
+    var libro;
+    try { libro = SpreadsheetApp.openById(c.ids.bd); }
+    catch (e) { r.error = 'No se pudo abrir la base de datos del ciclo.'; return r; }
+    tablas.forEach(function(t) {
+      try {
+        var hoja = libro.getSheetByName(t);
+        if (hoja) r.filas[t] = leerTablaInstancia_(hoja, ['ID']).filas.length;
+      } catch (e) { r.filas[t] = null; }
+    });
+    try {
+      var hoja = libro.getSheetByName('SYS - Personas');
+      if (hoja) {
+        var vistos = {};
+        leerTablaInstancia_(hoja, ['ID investigador Empiria', 'Estado identidad']).filas.forEach(function(f) {
+          var id = textoReporte_(f['ID investigador Empiria']);
+          if (id && textoReporte_(f['Estado identidad']) === 'Verificada') vistos[id] = true;
+        });
+        r.investigadores = Object.keys(vistos).length;
+      }
+    } catch (e) { r.investigadores = null; }
+    return r;
+  });
+  return { tablas: tablas, ciclos: ciclos };
+}
+// FIN: CU-005 · Comparativo entre ciclos

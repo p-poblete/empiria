@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
-const { servidorConInstancia, servidorDemo, paginaCompuesta, libroCiclo, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
+const { servidorConInstancia, servidorDemo, paginaCompuesta, agregarFilas, libroCiclo, AHORA, ID_INSTANCIA_PRUEBA } = require('./soporte.cjs');
 const { crearDrive } = require('./dobles-drive.cjs');
 
 (async function() {
@@ -28,7 +28,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
   try {
     async function escenario(nombre, comprobar) {
       if (process.env.EMPIRIA_ESCENARIO && !nombre.includes(process.env.EMPIRIA_ESCENARIO)) return;
-      const { s: backend, drive } = servidorConInstancia({ sembrar: true });
+      const { s: backend, drive, classroom } = servidorConInstancia({ sembrar: true });
       const control = {};
       const llamadas = [];
       const errores = [];
@@ -63,7 +63,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
         window.google = { script: { run: runner() } };
       }, AHORA);
       try {
-        await comprobar({ page, backend, drive, control, llamadas });
+        await comprobar({ page, backend, drive, classroom, control, llamadas });
         assert.deepEqual(errores, [], 'Errores JS/Alpine');
         const duplicados = await page.locator('[id]').evaluateAll(els => { const ids = els.map(el => el.id); return ids.filter((id, i) => ids.indexOf(id) !== i); });
         assert.deepEqual(duplicados, [], 'IDs duplicados tras actualizar la vista');
@@ -87,7 +87,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
     async function prepararTarea(page, titulo = 'Actividad de prueba') {
       await entrar(page, 'tareas');
       await page.locator('#btn-asignar-tarea').click();
-      for (const [id, valor] of [['input-titulo', titulo], ['input-descripcion', 'Descripción de seguimiento'], ['input-fecha', '2026-12-15'], ['input-hoja-inicial', 'Hoja1'], ['input-hoja-final', 'Hoja3']]) await page.locator('#' + id).fill(valor);
+      for (const [id, valor] of [['input-titulo', titulo], ['input-descripcion', 'Descripción de seguimiento'], ['input-fecha', '2026-12-15'], ['input-hoja-inicial', 'R - Reg. Investigador'], ['input-hoja-final', 'R - Semilleros']]) await page.locator('#' + id).fill(valor);
       await page.locator('#input-plantilla').selectOption('P1');
     }
     async function cargarReportes(page) {
@@ -251,9 +251,9 @@ const { crearDrive } = require('./dobles-drive.cjs');
     await escenario('Tareas: catálogo del servidor, carga, doble envío y éxito', async ({ page, control, llamadas }) => {
       await prepararTarea(page);
       await expect(page.locator('#input-plantilla option')).toHaveCount(2);
-      await expect(page.locator('#ayuda-rango-hojas')).toHaveText(/Hoja5/);
+      await expect(page.locator('#ayuda-rango-hojas')).toHaveText(/R - Grupo Investigación/);
       const pausa = pendiente();
-      control.publicarActividadDemo = { despues: pausa.esperar };
+      control.publicarTarea = { despues: pausa.esperar };
       await page.locator('#btn-crear-tarea').click();
       await page.waitForFunction(() => Alpine.store('tareas').publicando);
       await expect(page.locator('#texto-crear-tarea')).toHaveText('Creando tarea…');
@@ -264,10 +264,10 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await page.setViewportSize({ width: 1440, height: 1000 });
       await expect(page.locator('#btn-crear-tarea')).toBeDisabled();
       await page.evaluate(() => crearTarea({ preventDefault() {} }));
-      assert.equal(llamadas.filter(n => n === 'publicarActividadDemo').length, 1);
+      assert.equal(llamadas.filter(n => n === 'publicarTarea').length, 1);
       pausa.liberar();
       await page.locator('#modal-exito').waitFor({ state: 'visible' });
-      await expect(page.locator('#mensaje-exito-detalle')).toHaveText(/DEMO-/);
+      await expect(page.locator('#mensaje-exito-detalle')).toHaveText(/publicó en Google Classroom\. ID: CW1/);
       assert.equal(await page.evaluate(() => Alpine.store('tareas').publicando), false);
       await page.locator('#modal-exito button').click();
       assert.equal(await page.locator('#input-titulo').inputValue(), '');
@@ -289,6 +289,11 @@ const { crearDrive } = require('./dobles-drive.cjs');
     await escenario('Plantillas: crear escribe en Plantillas/, abre la hoja real y recarga', async ({ page, llamadas }) => {
       await entrar(page, 'plantillas');
       await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(2);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.screenshot({ path: path.join(capturas, 'plantillas-' + width + '.png'), fullPage: true });
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
       await page.evaluate(() => { window.__abiertas = []; window.open = () => { const v = { opener: 1, close() { v.cerrada = true; }, location: {} }; window.__ventanas = (window.__ventanas || []).concat(v); return v; }; });
       await page.evaluate(() => abrirModalCrearPlantilla());
       await page.locator('#input-nombre-plantilla').fill('<b>Nueva</b> & co');
@@ -322,28 +327,35 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await expect(page.locator('#plantillas-omitidas')).toContainText('2 archivo(s)');
       await expect(page.locator('#plantillas-vacio')).toBeVisible();
     });
-    await escenario('Tareas: cuota con tres reintentos, restauración y recuperación', async ({ page, llamadas }) => {
+    await escenario('Tareas: cuota con tres reintentos, restauración y recuperación', async ({ page, llamadas, classroom }) => {
       await prepararTarea(page);
-      await page.evaluate(() => { CONDICIONES_PRUEBA.comportamiento = 'cuota'; ESPERAS_REINTENTO_CLASSROOM = [10, 10, 10]; });
+      classroom.fallos['CourseWork.create'] = 429;
+      await page.evaluate(() => { ESPERAS_REINTENTO_CLASSROOM = [10, 10, 10]; });
       await page.locator('#btn-crear-tarea').click();
       await page.waitForFunction(() => !Alpine.store('tareas').publicando);
-      assert.equal(llamadas.filter(n => n === 'publicarActividadDemo').length, 4);
+      assert.equal(llamadas.filter(n => n === 'publicarTarea').length, 4);
       assert.match(await page.evaluate(() => Alpine.store('tareas').errorPublicacion), /no está disponible/);
       await expect(page.locator('#btn-crear-tarea')).toBeEnabled();
-      await page.evaluate(() => { CONDICIONES_PRUEBA.comportamiento = 'correcto'; });
+      delete classroom.fallos['CourseWork.create'];
       await page.locator('#btn-crear-tarea').click();
       await page.locator('#modal-exito').waitFor({ state: 'visible' });
     });
-    for (const comportamiento of ['sinPermisos', 'adjunto', 'sinConexion']) {
-      await escenario('Tareas: error ' + comportamiento + ' conserva formulario y permite recuperar', async ({ page }) => {
+    // Errores reales del servidor: permisos y conexión salen del doble de Classroom; el adjunto, de la reversión del paso 4.
+    for (const [nombre, preparar, restaurar] of [
+      ['sinPermisos', ({ classroom }) => { classroom.fallos['CourseWork.create'] = 403; }, ({ classroom }) => { delete classroom.fallos['CourseWork.create']; }],
+      ['adjunto', ({ control }) => { control.publicarTarea = { error: 'ADJUNTO: se revirtió la tarea parcial' }; }, ({ control }) => { control.publicarTarea = {}; }],
+      ['sinConexion', ({ classroom }) => { classroom.fallos['CourseWork.create'] = 503; }, ({ classroom }) => { delete classroom.fallos['CourseWork.create']; }]
+    ]) {
+      await escenario('Tareas: error ' + nombre + ' conserva formulario y permite recuperar', async contexto => {
+        const { page } = contexto;
         await prepararTarea(page);
-        await page.evaluate(c => { CONDICIONES_PRUEBA.comportamiento = c; }, comportamiento);
+        preparar(contexto);
         await page.locator('#btn-crear-tarea').click();
         await page.waitForFunction(() => !Alpine.store('tareas').publicando);
         await expect(page.locator('#form-asignar-tarea')).toBeVisible();
         assert.equal(await page.locator('#input-titulo').inputValue(), 'Actividad de prueba');
-        await page.evaluate(() => { CONDICIONES_PRUEBA.comportamiento = 'correcto'; });
-        if (comportamiento === 'sinConexion') await page.locator('#aviso-sistema-continuar').click();
+        restaurar(contexto);
+        if (nombre === 'sinConexion') await page.locator('#aviso-sistema-continuar').click();
         else await page.locator('#btn-crear-tarea').click();
         await page.locator('#modal-exito').waitFor({ state: 'visible' });
       });
@@ -352,7 +364,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await escenario('Tareas: cancelación ' + (antes ? 'antes de ejecutar' : 'tras ejecutar, antes de responder'), async ({ page, control }) => {
         await prepararTarea(page);
         const pausa = pendiente();
-        control.publicarActividadDemo = { [antes ? 'antes' : 'despues']: pausa.esperar };
+        control.publicarTarea = { [antes ? 'antes' : 'despues']: pausa.esperar };
         await page.locator('#btn-crear-tarea').click();
         await page.waitForFunction(() => Alpine.store('tareas').publicando);
         await page.locator('#btn-cancelar-publicacion').click();
@@ -366,8 +378,8 @@ const { crearDrive } = require('./dobles-drive.cjs');
     await escenario('Tareas: fallo de cancelación no oculta un éxito pendiente', async ({ page, control }) => {
       await prepararTarea(page);
       const pausa = pendiente();
-      control.publicarActividadDemo = { despues: pausa.esperar };
-      control.cancelarActividadDemo = { error: 'Fallo al cancelar' };
+      control.publicarTarea = { despues: pausa.esperar };
+      control.cancelarTarea = { error: 'Fallo al cancelar' };
       await page.locator('#btn-crear-tarea').click();
       await page.waitForFunction(() => Alpine.store('tareas').publicando);
       await page.locator('#btn-cancelar-publicacion').click();
@@ -376,16 +388,17 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await page.locator('#modal-exito').waitFor({ state: 'visible' });
       assert.equal(await page.evaluate(() => transaccionesEmpiria[0].estado), 'Completado');
     });
-    await escenario('Tareas: fallo de cancelación durante espera por cuota no duplica reintentos', async ({ page, control, llamadas }) => {
+    await escenario('Tareas: fallo de cancelación durante espera por cuota no duplica reintentos', async ({ page, control, llamadas, classroom }) => {
       await prepararTarea(page);
-      control.cancelarActividadDemo = { error: 'Cancelación no disponible' };
-      await page.evaluate(() => { CONDICIONES_PRUEBA.comportamiento = 'cuota'; ESPERAS_REINTENTO_CLASSROOM = [60000, 60000, 60000]; });
+      control.cancelarTarea = { error: 'Cancelación no disponible' };
+      classroom.fallos['CourseWork.create'] = 429;
+      await page.evaluate(() => { ESPERAS_REINTENTO_CLASSROOM = [60000, 60000, 60000]; });
       await page.locator('#btn-crear-tarea').click();
       await page.waitForFunction(() => transaccionesEmpiria[0].esperandoReintento);
-      await page.evaluate(() => { CONDICIONES_PRUEBA.comportamiento = 'correcto'; });
+      delete classroom.fallos['CourseWork.create'];
       await page.locator('#btn-cancelar-publicacion').click();
       await page.locator('#modal-exito').waitFor({ state: 'visible' });
-      assert.equal(llamadas.filter(n => n === 'publicarActividadDemo').length, 2);
+      assert.equal(llamadas.filter(n => n === 'publicarTarea').length, 2);
     });
     await escenario('Reportes: carga, x-for, búsqueda, filtros, orden, detalle y exportación', async ({ page, control }) => {
       const pausa = pendiente();
@@ -452,6 +465,29 @@ const { crearDrive } = require('./dobles-drive.cjs');
     function formatoValido(formatos) {
       return formatos.json.includes('secciones') && formatos.csv.length > 10 && formatos.html.includes('<html');
     }
+    await escenario('Reportes: comparativo entre ciclos con ciclo en error muestra «—» y totales (CA26, CA27)', async ({ page, backend, drive }) => {
+      // 2026-I (cerrado) no abre; 2026-II (activo, con datos) y 2025-II sí.
+      const idBd = libroCiclo(drive, ID_INSTANCIA_PRUEBA, 'Empiria_Base_de_Datos', '2026-I').id;
+      const original = backend.SpreadsheetApp;
+      backend.SpreadsheetApp = { openById(x) { if (x === idBd) throw new Error('sin acceso'); return original.openById(x); } };
+      await cargarReportes(page);
+      await page.locator('#tab-reporte-comparativo').click();
+      await expect(page.locator('#reporte-comparativo')).toBeVisible();
+      await expect(page.locator('#tabla-comparativo tbody tr')).toHaveCount(3);
+      const celdas = await page.locator('#tabla-comparativo tbody tr').nth(1).locator('td').allTextContents();
+      await expect(page.locator('#tabla-comparativo tbody tr').nth(1)).toContainText('2026-I');
+      assert(celdas.every(c => c === '—'), 'el ciclo con error solo muestra «—»: ' + celdas.join('|'));
+      await expect(page.locator('#tabla-comparativo tbody tr').first()).toContainText('2026-II');
+      await expect(page.locator('#tabla-comparativo tbody tr').nth(2).locator('td').first()).toHaveText('0');
+      await expect(page.locator('#tabla-comparativo tfoot td').last()).not.toHaveText('—');
+      await expect(page.locator('#tabla-comparativo tfoot th')).toHaveText('Total');
+      assert.equal(await page.locator('#tabla-comparativo').evaluate(t => /\bNaN\b|undefined|null/.test(t.innerText)), false);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.locator('#reporte-comparativo').screenshot({ path: path.join(capturas, 'comparativo-' + width + '.png') });
+      }
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'sin desbordamiento horizontal de la página');
+    });
     await escenario('Cabecera: instancia y correo inyectados por doGet (CA6, CA7b)', async ({ page }) => {
       await entrar(page, 'reportes');
       assert.equal(await page.evaluate(() => datosServidor.instancia.id), ID_INSTANCIA_PRUEBA);
@@ -460,12 +496,13 @@ const { crearDrive } = require('./dobles-drive.cjs');
     });
     await escenario('Reportes: errores reales del endpoint, reintento y respuesta vacía', async ({ page, control }) => {
       await cargarReportes(page);
-      for (const condicion of ['estructura', 'repositorio']) {
+      for (const error of ['ESTRUCTURA: pestaña ausente o encabezados alterados.', 'REPOSITORIO: no se pudo acceder a los datos.']) {
         await page.waitForFunction(() => !Alpine.store('reportes').cargando);
-        await page.evaluate(c => { CONDICIONES_PRUEBA.repositorioReportes = c; return Alpine.store('reportes').cargar(true); }, condicion);
+        control.obtenerDatosReportes = { error };
+        await page.evaluate(() => Alpine.store('reportes').cargar(true));
         await page.locator('.reporte-tabs').waitFor({ state: 'hidden' });
         await expect(page.locator('#reintentar-reportes')).toBeVisible();
-        await page.evaluate(() => { CONDICIONES_PRUEBA.repositorioReportes = 'disponible'; });
+        control.obtenerDatosReportes = {};
         await page.locator('#reintentar-reportes').click();
         await page.locator('.reporte-tabs').waitFor({ state: 'visible' });
       }
@@ -477,38 +514,111 @@ const { crearDrive } = require('./dobles-drive.cjs');
       assert.equal(await page.evaluate(() => Alpine.store('reportes').tablas.publicaciones.total), 0);
     });
     await escenario('Tareas: precondiciones bloquean el envío y conservan el acceso al formulario', async ({ page, llamadas }) => {
-      await entrar(page, 'tareas');
-      for (const condicion of ['sinCicloActivo', 'sinClase', 'sinPlantilla', 'archivoDrive', 'restringida', 'sinEstudiantes']) {
-        await page.evaluate(async c => {
-          CONDICIONES_PRUEBA[c] = true;
-          await toggleFormTarea(true);
-          CONDICIONES_PRUEBA[c] = false;
-          document.getElementById('aviso-sistema').close();
-        }, condicion);
+      for (const romper of [() => { Alpine.store('tareas').contexto.clases = []; }, () => { Alpine.store('tareas').plantillas = []; }, () => { Alpine.store('tareas').errorContexto = 'Fallo de contexto'; }]) {
+        await entrar(page, 'tareas');
+        await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
+        await page.evaluate(async f => { new Function('return ' + f)()(); await toggleFormTarea(true); }, romper.toString());
         await expect(page.locator('#form-asignar-tarea')).toBeHidden();
       }
-      assert.equal(llamadas.filter(n => n === 'publicarActividadDemo').length, 0);
+      assert.equal(llamadas.filter(n => n === 'publicarTarea').length, 0);
+      await entrar(page, 'tareas');
       await page.locator('#btn-asignar-tarea').click();
       await expect(page.locator('#form-asignar-tarea')).toBeVisible();
+    });
+    await escenario('Tareas: una clase sin estudiantes se informa desde el servidor sin crear nada', async ({ page, classroom }) => {
+      classroom.estudiantes['DEMO-CLS-2026-II'] = [];
+      await prepararTarea(page);
+      await page.locator('#btn-crear-tarea').click();
+      await page.waitForFunction(() => !Alpine.store('tareas').publicando);
+      assert.match(await page.evaluate(() => Alpine.store('tareas').errorPublicacion), /la clase no tiene estudiantes/);
+      assert.equal(classroom.llamadas.filter(l => l[0] === 'CourseWork.create').length, 0);
+      await expect(page.locator('#form-asignar-tarea')).toBeVisible();
+    });
+    await escenario('Tareas: la tabla muestra clase y enlace de Classroom, y cancelar pide confirmar con entregas sin recolectar (CA20, CA21)', async ({ page, classroom }) => {
+      await prepararTarea(page);
+      await page.locator('#btn-crear-tarea').click();
+      await page.locator('#modal-exito').waitFor({ state: 'visible' });
+      await page.locator('#modal-exito button').click();
+      const fila = page.locator('#tabla-tareas-publicadas tr[data-operacion]');
+      await expect(fila).toHaveCount(1);
+      await expect(fila).toContainText('Actividad de prueba');
+      await expect(fila).toContainText('Investigadores 2026-II · Sección A');
+      assert.match(await fila.locator('a').getAttribute('href'), /^https:\/\/classroom\.google\.com\/c\/DEMO-CLS-2026-II\/a\/CW1\//);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.locator('#tabla-tareas-publicadas').screenshot({ path: path.join(capturas, 'tareas-publicadas-' + width + '.png') });
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      classroom.entregas.CW1 = [{ id: 'E1', userId: 'u1', state: 'TURNED_IN' }, { id: 'E2', userId: 'u2', state: 'TURNED_IN' }];
+      await page.evaluate(() => { window.__mensajes = []; window.confirm = m => { window.__mensajes.push(m); return window.__mensajes.length > 1; }; });
+      await fila.locator('[data-accion="cancelar-tarea"]').click();
+      await page.waitForFunction(() => window.__mensajes.length === 1 && !Alpine.store('tareas').cancelando);
+      assert.equal((await page.evaluate(() => window.__mensajes))[0], 'Hay 2 entregas sin recolectar que se perderán en Classroom. ¿Cancelar la tarea de todos modos?');
+      await expect(fila).toHaveCount(1);
+      await fila.locator('[data-accion="cancelar-tarea"]').click();
+      await expect(fila).toHaveCount(0);
+      assert.deepEqual(classroom.tareas['DEMO-CLS-2026-II'], []);
+    });
+    await escenario('Tareas: recolectar entregas acumula el informe, continúa con pendientes y muestra errores legibles (CA24, CA25)', async ({ page, backend, classroom, llamadas }) => {
+      await prepararTarea(page);
+      await page.locator('#btn-crear-tarea').click();
+      await page.locator('#modal-exito').waitFor({ state: 'visible' });
+      await page.locator('#modal-exito button').click();
+      classroom.entregas.CW1 = [{ id: 'E1', userId: 'u1', state: 'TURNED_IN' }, { id: 'E2', userId: 'u2', state: 'TURNED_IN' }, { id: 'E3', userId: 'u3', state: 'TURNED_IN' }, { id: 'E4', userId: 'u3', state: 'CREATED' }];
+      let reloj = 0;
+      backend.relojMs_ = () => reloj;
+      backend.recolectarEntregaRegistro_ = (abierta, clase, tarea, id) => {
+        if (id === 'E1') reloj += 300000;
+        if (id === 'E2') throw new Error('REGISTRO: COPIA_NO_IDENTIFICADA');
+        return { creados: 1, actualizados: 0, sinCambios: 0, avisos: [] };
+      };
+      const fila = page.locator('#tabla-tareas-publicadas tr[data-operacion]');
+      const boton = fila.locator('[data-accion="recolectar-tarea"]');
+      await expect(boton).toHaveText(/Recolectar entregas/);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.locator('#tareas-publicadas').screenshot({ path: path.join(capturas, 'recoleccion-tabla-' + width + '.png') });
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await boton.click();
+      await expect(page.locator('#btn-continuar-recoleccion')).toBeVisible();
+      await expect(page.locator('[data-recuento="recolectadas"]')).toHaveText('1');
+      await expect(page.locator('[data-recuento="omitidas"]')).toHaveText('1');
+      await page.locator('#btn-continuar-recoleccion').click();
+      await expect(page.locator('#btn-continuar-recoleccion')).toBeHidden();
+      await expect(page.locator('[data-recuento="recolectadas"]')).toHaveText('2');
+      await expect(page.locator('[data-recuento="errores"]')).toHaveText('1');
+      await expect(page.locator('#errores-recoleccion')).toContainText('La entrega no tiene una única hoja adjunta');
+      assert.equal(llamadas.filter(n => n === 'recolectarTarea').length, 2);
+      assert.equal(classroom.llamadas.filter(l => l[0] === 'StudentSubmissions.list' && !l[3].pageToken).length, 1);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.locator('#informe-recoleccion').screenshot({ path: path.join(capturas, 'recoleccion-informe-' + width + '.png') });
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      // Un fallo de la llamada se muestra sin perder el informe.
+      backend.recolectarTarea = () => { throw new Error('CLASSROOM: Google Classroom no está disponible.'); };
+      await boton.click();
+      await expect(page.locator('#error-recoleccion')).toContainText('Google Classroom no está disponible.');
     });
     await escenario('Tareas: ciclos, clases y duplicados salen del contexto de la instancia (CA10-CA12)', async ({ page, llamadas }) => {
       await entrar(page, 'tareas');
       assert.deepEqual(await page.locator('#ciclo-dropdown [data-ciclo]').evaluateAll(b => b.map(x => x.dataset.ciclo)), ['Ciclo 2026-II', 'Ciclo 2026-I', 'Ciclo 2025-II']);
       await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
-      assert.equal(await page.inputValue('#input-clase-context'), 'Investigadores 2026-II');
+      // CA15: con una sola clase vinculada queda elegida; el selector lista las vinculadas.
+      assert.equal(await page.inputValue('#input-clase-context'), 'DEMO-CLS-2026-II');
       await entrar(page, 'tareas', 'Ciclo 2026-I');
       await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
-      assert.equal(await page.inputValue('#input-clase-context'), 'Investigadores 2026-I');
+      await expect(page.locator('#input-clase-context option')).toHaveCount(1);
+      await expect(page.locator('#input-clase-context')).toHaveValue('');
       await expect(page.locator('#ciclo-dropdown [data-ciclo="Ciclo 2026-I"]')).toHaveAttribute('aria-pressed', 'true');
       await entrar(page, 'tareas');
       await page.waitForFunction(() => Alpine.store('tareas').contexto.ciclos.length);
-      // FA-011 con la tarea de la BD; FA-005 y FA-009 con datos de la instancia.
-      assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-I', 'Informe financiero')), true);
-      assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-II', 'Informe financiero')), false);
-      assert.equal(await page.evaluate(() => fechaFinCicloSimulada('Ciclo 2026-I')), '2026-06-30');
-      await page.evaluate(() => { var c = Alpine.store('tareas').contexto; delete c.clases['Ciclo 2026-II']; });
-      assert.equal(await page.evaluate(() => validarPrecondicionesTarea()), false);
-      await page.evaluate(() => { var c = Alpine.store('tareas').contexto; c.clases['Ciclo 2026-II'] = { id: 'X', nombre: 'X', estudiantes: [] }; });
+      // FA-011 con la tarea de la BD; FA-005 con datos de la instancia.
+      assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-I', 'Informe financiero', '')), true);
+      assert.equal(await page.evaluate(() => existeTareaMismoNombre('Ciclo 2026-II', 'Informe financiero', '')), false);
+      assert.equal(await page.evaluate(() => fechaFinCiclo('Ciclo 2026-I')), '2026-06-30');
+      await page.evaluate(() => { Alpine.store('tareas').contexto.clases = []; });
       assert.equal(await page.evaluate(() => validarPrecondicionesTarea()), false);
       // CA12: publicar vuelve a pedir contexto y plantillas.
       await page.evaluate(() => Alpine.store('tareas').cargarContexto());
@@ -592,16 +702,9 @@ const { crearDrive } = require('./dobles-drive.cjs');
         await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
         const recortados = await page.locator('#nav-menu a').evaluateAll(as => as.filter(a => a.scrollWidth > a.clientWidth + 1 || a.getBoundingClientRect().right > document.documentElement.clientWidth).map(a => a.id));
         assert.deepEqual(recortados, [], 'Enlaces recortados a 390 px');
-        // A 1280 px el botón de condiciones no tapa el selector de ciclo.
-        await page.setViewportSize({ width: 1280, height: 900 });
-        await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
-        if (await page.locator('#btn-condiciones').count()) {
-          const [a, b] = await Promise.all(['#btn-condiciones', '#btn-selector-ciclo'].map(sel => page.locator(sel).boundingBox()));
-          assert.ok(a.x >= b.x + b.width || a.y >= b.y + b.height, 'El matraz tapa el selector de ciclo');
-        }
       });
     }
-    await escenario('Navegación, cambio y ciclo cerrado, sesión expirada (CA6b) y recuperación de colgadas', async ({ page }) => {
+    await escenario('Navegación, cambio y ciclo cerrado, sesión expirada (CA6b) y recuperación de colgadas', async ({ page, control }) => {
       await entrar(page, 'inicio');
       for (const nombre of ['ciclo', 'clases', 'plantillas', 'tareas', 'reportes', 'configuracion', 'inicio']) {
         await page.locator('#btn-' + nombre).click();
@@ -618,10 +721,9 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await expect(page.locator('#selected-ciclo-label')).toHaveText('Ciclo 2026-I');
       await expect(page.locator('#btn-asignar-tarea')).toBeDisabled();
       assert.equal(await page.evaluate(() => Alpine.store('ciclo').cerrado), true);
-      // CA13 (d): con «sesión expirada» al publicar, aviso de CA6b sin login propio ni errores.
-      // prepararTarea recarga la página (reinicia CONDICIONES_PRUEBA): la condición se activa después.
+      // CA13 (d): si el servidor responde que falta autorización, aviso de CA6b sin login propio ni errores.
       await prepararTarea(page);
-      await page.evaluate(() => { CONDICIONES_PRUEBA.sesionProceso = true; });
+      control.publicarTarea = { error: 'Authorization is required to perform that action.' };
       await page.locator('#btn-crear-tarea').click();
       await expect(page.locator('#aviso-sistema-mensaje')).toHaveText('Tu sesión de Google expiró. Recarga la página para continuar.');
       await expect(page.locator('#aviso-sistema-continuar')).toHaveText('Recargar');
@@ -634,6 +736,75 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await page.locator('#aviso-sistema-continuar').click();
       await page.waitForURL(url => new URL(url).searchParams.get('vista') === 'tareas');
       await esperarPagina(page);
+    });
+    await escenario('Ciclo: lista, confirmación accesible, error del servidor y cierre con apertura', async ({ page, backend, llamadas }) => {
+      await entrar(page, 'ciclo');
+      await expect(page.locator('#lista-ciclos > li')).toHaveCount(3);
+      await expect(page.locator('#lista-ciclos > li').first()).toContainText('Ciclo 2026-II');
+      await expect(page.locator('#lista-ciclos > li[data-ciclo="2026-II"]')).toHaveClass(/border-blue-500/);
+      await expect(page.locator('#lista-ciclos > li[data-ciclo="2026-I"] button')).toBeHidden();
+      await page.locator('#lista-ciclos > li[data-ciclo="2026-II"] button').click();
+      const dialogo = page.locator('#dialogo-cerrar-ciclo');
+      await expect(dialogo).toBeVisible();
+      assert.equal(await dialogo.evaluate(d => d.matches(':modal')), true);
+      await expect(dialogo).toHaveAttribute('aria-labelledby', 'titulo-cerrar-ciclo');
+      await expect(page.locator('#aviso-cerrar-ciclo')).toContainText('El cierre corta la recolección');
+      // Datos inválidos: el servidor rechaza antes de cerrar y el error se muestra en el diálogo.
+      await page.locator('#ciclo-nuevo-id').fill('2026-I');
+      await page.locator('#ciclo-nuevo-inicio').fill('2027-03-01');
+      await page.locator('#ciclo-nuevo-fin').fill('2027-07-01');
+      await page.locator('#cierre-confirmar').click();
+      await expect(page.locator('#cierre-error')).toContainText('ya existe');
+      assert.equal(await page.evaluate(() => Alpine.store('cicloVista').ciclos[0].estado), 'ACTIVO');
+      await page.locator('#cierre-cancelar').click();
+      await expect(dialogo).toBeHidden();
+      // Datos válidos: cierra y abre con una sola llamada.
+      await page.locator('#lista-ciclos > li[data-ciclo="2026-II"] button').click();
+      await page.locator('#ciclo-nuevo-id').fill('2027-I');
+      await page.locator('#ciclo-nuevo-inicio').fill('2027-03-01');
+      await page.locator('#ciclo-nuevo-fin').fill('2027-07-01');
+      await page.locator('#cierre-confirmar').click();
+      await page.waitForLoadState('load');
+      await expect.poll(() => llamadas.filter(n => n === 'cerrarYAbrirCiclo').length).toBe(2);
+      assert.equal(llamadas.filter(n => n === 'cerrarYAbrirCiclo').length, 2);
+      assert.equal(backend.obtenerCiclosInstancia('' + ID_INSTANCIA_PRUEBA)[0].id, '2027-I');
+    });
+    await escenario('Clases: vinculadas, estudiantes en vivo, vincular, desvincular y errores de Classroom (CA11-CA14)', async ({ page, drive, control, llamadas }) => {
+      await entrar(page, 'clases');
+      await expect(page.locator('#lista-clases > li')).toHaveCount(1);
+      await expect(page.locator('#lista-clases > li')).toContainText('Investigadores 2026-II');
+      await expect(page.locator('#clases-vacio')).toBeHidden();
+      // Estudiantes en vivo al desplegar.
+      const fila = page.locator('#lista-clases > li[data-clase="DEMO-CLS-2026-II"]');
+      await fila.locator('[data-accion="estudiantes"]').click();
+      await expect(fila.locator('#estudiantes-DEMO-CLS-2026-II li')).toHaveCount(3);
+      await expect(fila.locator('#estudiantes-DEMO-CLS-2026-II')).toContainText('Mariana Quispe');
+      await expect(fila.locator('[data-accion="estudiantes"]')).toHaveAttribute('aria-expanded', 'true');
+      await fila.locator('[data-accion="estudiantes"]').click();
+      await expect(fila.locator('#estudiantes-DEMO-CLS-2026-II')).toBeHidden();
+      // Error de Classroom al cargar los cursos: mensaje legible sin prefijo.
+      control.obtenerCursosClassroom = { error: 'CLASSROOM: Google Classroom superó su cuota de peticiones.' };
+      await page.locator('#btn-cargar-cursos').click();
+      await expect(page.locator('#clases-error')).toContainText('superó su cuota');
+      assert.doesNotMatch(await page.locator('#clases-error').innerText(), /CLASSROOM/);
+      delete control.obtenerCursosClassroom;
+      // Cursos con los vinculados marcados; vincular uno.
+      await page.locator('#btn-cargar-cursos').click();
+      await expect(page.locator('#cursos-classroom li')).toHaveCount(3);
+      await expect(page.locator('#cursos-classroom li[data-curso="DEMO-CLS-2026-II"]')).toContainText('Vinculada');
+      await page.locator('#cursos-classroom li[data-curso="CLS-B"] button').click();
+      await expect(page.locator('#lista-clases > li')).toHaveCount(2);
+      await expect(page.locator('#cursos-classroom li[data-curso="CLS-B"] button')).toBeHidden();
+      // Desvincular se bloquea con tareas publicadas y funciona sin ellas.
+      agregarFilas(drive, 'SYS - Tareas', [{ 'ID operación': 'op-clases-0001', 'ID tarea': 'CW-ajena', 'ID clase Classroom': 'CLS-B', Título: 'T', Estado: 'Completado' }]);
+      await page.locator('#lista-clases > li[data-clase="CLS-B"] [data-accion="desvincular"]').click();
+      await expect(page.locator('#clases-error')).toContainText('tareas publicadas');
+      await page.locator('#lista-clases > li[data-clase="DEMO-CLS-2026-II"] [data-accion="desvincular"]').click();
+      await expect(page.locator('#lista-clases > li')).toHaveCount(1);
+      assert.equal(await page.locator('#clases-error').isHidden(), true);
+      await page.locator('#lista-clases > li[data-clase="CLS-B"] [data-accion="estudiantes"]').click();
+      await expect(page.locator('#estudiantes-CLS-B')).toContainText('Esta clase no tiene estudiantes');
+      assert.ok(llamadas.includes('vincularClase') && llamadas.includes('desvincularClase'));
     });
     console.log(cuenta + ' escenarios completados. Capturas: ' + capturas);
   } finally {

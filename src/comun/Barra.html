@@ -17,19 +17,19 @@
         <i class="fa-solid fa-house w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Inicio</span>
       </a>
-      <a id="btn-ciclo" :href="urlVista('ciclo')" target="_top" aria-label="Ciclo" title="Ciclo" :aria-current="datosServidor.vista === 'ciclo' ? 'page' : null" :class="datosServidor.vista === 'ciclo' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
+      <a id="btn-ciclo" x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('ciclo')" target="_top" aria-label="Ciclo" title="Ciclo" :aria-current="datosServidor.vista === 'ciclo' ? 'page' : null" :class="datosServidor.vista === 'ciclo' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
         <i class="fa-solid fa-arrows-spin w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Ciclo</span>
       </a>
-      <a id="btn-clases" :href="urlVista('clases')" target="_top" aria-label="Clases" title="Clases" :aria-current="datosServidor.vista === 'clases' ? 'page' : null" :class="datosServidor.vista === 'clases' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
+      <a id="btn-clases" x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('clases')" target="_top" aria-label="Clases" title="Clases" :aria-current="datosServidor.vista === 'clases' ? 'page' : null" :class="datosServidor.vista === 'clases' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
         <i class="fa-solid fa-chalkboard-user w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Clases</span>
       </a>
-      <a id="btn-plantillas" :href="urlVista('plantillas')" target="_top" aria-label="Plantillas" title="Plantillas" :aria-current="datosServidor.vista === 'plantillas' ? 'page' : null" :class="datosServidor.vista === 'plantillas' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
+      <a id="btn-plantillas" x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('plantillas')" target="_top" aria-label="Plantillas" title="Plantillas" :aria-current="datosServidor.vista === 'plantillas' ? 'page' : null" :class="datosServidor.vista === 'plantillas' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
         <i class="fa-solid fa-file-excel w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Plantillas</span>
       </a>
-      <a id="btn-tareas" :href="urlVista('tareas')" target="_top" aria-label="Tareas" title="Tareas" :aria-current="datosServidor.vista === 'tareas' ? 'page' : null" :class="datosServidor.vista === 'tareas' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
+      <a id="btn-tareas" x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('tareas')" target="_top" aria-label="Tareas" title="Tareas" :aria-current="datosServidor.vista === 'tareas' ? 'page' : null" :class="datosServidor.vista === 'tareas' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
         <i class="fa-solid fa-list-check w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Tareas</span>
       </a>
@@ -37,7 +37,7 @@
         <i class="fa-solid fa-chart-pie w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Reportes</span>
       </a>
-      <a id="btn-configuracion" :href="urlVista('configuracion')" target="_top" aria-label="Configuración" title="Configuración" :aria-current="datosServidor.vista === 'configuracion' ? 'page' : null" :class="datosServidor.vista === 'configuracion' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
+      <a id="btn-configuracion" x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('configuracion')" target="_top" aria-label="Configuración" title="Configuración" :aria-current="datosServidor.vista === 'configuracion' ? 'page' : null" :class="datosServidor.vista === 'configuracion' ? 'nav-activo font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-blue-700'" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all">
         <i class="fa-solid fa-sliders w-5 text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">Configuración</span>
       </a>

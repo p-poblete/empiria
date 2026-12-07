@@ -25,7 +25,9 @@
     contenedor.innerHTML = filtradas.map(function(p) {
       var badgeEstado = p.estado === 'disponible'
         ? '<span class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">DISPONIBLE</span>'
-        : '<span class="bg-sky-500/20 border border-sky-400/40 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">EN USO</span>';
+        : p.estado === 'no_publicable'
+          ? '<span class="bg-amber-500/20 border border-amber-400/40 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full" title="No contiene ninguna pestaña R - … del esquema">NO PUBLICABLE</span>'
+          : '<span class="bg-sky-500/20 border border-sky-400/40 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">EN USO</span>';
 
       var cicloInfo = p.cicloAsociado
         ? '<span class="text-xs text-slate-500">Usada en <span class="text-blue-700 font-semibold">' + escaparHtml(p.cicloAsociado) + '</span></span>'

@@ -1,7 +1,7 @@
 // INICIO: FA-007 de CU-005 · Consolidado del ciclo en Google Sheets
 // Busca en la subcarpeta Consolidados del ciclo el libro «Empiria · Consolidado
 // <ciclo>» (paso 2); si no existe, lo crea allí con los datos (paso 3). Un lector
-// puede abrir uno existente, pero crear exige edición (PERMISO:). Un fallo se
+// puede abrir uno existente, pero crearlo exige director y edición (PERMISO:). Un fallo se
 // propaga al cliente como FA-017.
 function obtenerConsolidadoCiclo(instancia, ciclo) {
   var abierta = abrirInstanciaCiclo_(instancia, ciclo);
@@ -10,6 +10,7 @@ function obtenerConsolidadoCiclo(instancia, ciclo) {
   var carpeta = carpetaInstancia_(abierta, 'consolidados');
   var existente = archivosHojaPorNombre_(carpeta, nombre).filter(function(a) { return !a.isTrashed(); })[0];
   if (existente) return existente.getUrl();
+  exigirDirector_(abierta);
   if (!abierta.editable) throw new Error('PERMISO: solo lectura');
   var libro = crearLibroEnCarpeta_(nombre, carpeta);
   var filas = [["ID", "Investigador", "Carrera", "RENACYT", "Publicaciones", "Proyectos", "Eventos"]];

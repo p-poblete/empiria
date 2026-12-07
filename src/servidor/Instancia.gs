@@ -110,7 +110,7 @@ function cicloDesdeFila_(f) {
   var t = function(c) { return leerTextoCeldaInstancia_(f[c]).trim(); };
   var ids = {};
   Object.keys(COLUMNAS_IDS_CICLO_).forEach(function(k) { ids[k] = t(COLUMNAS_IDS_CICLO_[k]); });
-  return { id: t('ID ciclo'), nombre: 'Ciclo ' + t('ID ciclo'), estado: t('Estado').toUpperCase(), fechaInicio: t('Fecha inicio'), fechaFin: t('Fecha fin'),
+  return { id: t('ID ciclo'), nombre: 'Ciclo ' + t('ID ciclo'), estado: t('Estado').toUpperCase(), fechaInicio: t('Fecha inicio'), fechaFin: t('Fecha fin'), fechaCierre: t('Fecha cierre'),
     versionEsquema: t('Versión esquema'), ids: ids, fila: f._fila };
 }
 
@@ -165,6 +165,7 @@ function validarInstancia_(id) {
       CLAVES_SYS_INSTANCIA_.forEach(function(k) { if (!sys[k] && k !== 'ID_ESQUEMA' && k !== 'ID_CARPETA_CICLOS') faltantes.push('SYS - Instancia: ' + k); });
     }
   }
+  if (hojas['SYS - Usuarios'] && encabezadosCoinciden_(hojas['SYS - Usuarios'], COLUMNAS_SYS_USUARIOS_)) analizarUsuarios_(hojas['SYS - Usuarios']).avisos.forEach(function(a) { avisos.push(a); });
   var componentes = componentesRaizInstancia_(carpeta, sys);
   var ambiguos = Object.keys(componentes).filter(function(k) { return componentes[k].n > 1; });
   if (ambiguos.length) return terminar('ambigua', ambiguos.map(function(k) { return 'Hay ' + componentes[k].n + ' elementos llamados ' + componentes[k].nombre + ' en la carpeta; deja solo uno'; }));
@@ -347,9 +348,10 @@ function respuestaInstancia_(id) {
 }
 
 // Rechazos comunes de reparar y abrir ciclo.
-function exigirInstanciaEditable_(v) {
+function exigirInstanciaEditable_(v, id) {
   if (v.estado === 'formato' || v.estado === 'sin_acceso') throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_[v.estado]);
   if (['ambigua', 'ajena', 'antigua', 'esquema_invalido'].indexOf(v.estado) !== -1) throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_[v.estado]);
+  exigirDirectorRaiz_(id, v);
   if (!v.editable) throw new Error('PERMISO: solo lectura');
 }
 
@@ -385,7 +387,7 @@ function repararInstancia(id) {
   olvidarInstancia_(id);
   var bloqueo = bloquearInstancia_();
   try {
-    exigirInstanciaEditable_(validarInstancia_(id));
+    exigirInstanciaEditable_(validarInstancia_(id), id);
     var cambios = aplicarReparacionInstancia_(id);
     var r = respuestaInstancia_(id);
     r.creadas = cambios.creadas;
@@ -405,6 +407,7 @@ function abrirParaEsquema_(id, escritura) {
   var v = validarInstancia_(id);
   if (v.estado === 'sin_acceso') throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_.sin_acceso);
   if (['ambigua', 'ajena', 'antigua'].indexOf(v.estado) !== -1) throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_[v.estado]);
+  exigirDirectorRaiz_(id, v);
   if (escritura && !v.editable) throw new Error('PERMISO: solo lectura');
   return v;
 }
@@ -520,40 +523,164 @@ function fechaIsoValida_(texto) {
   return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === texto;
 }
 
-// Público (Config, CA8). Abre el primer ciclo: escribe primero la carpeta y la fila ACTIVO
+// CA9: posición de un ID de ciclo (AAAA-I o AAAA-II) por año y después semestre; NaN si no tiene el formato.
+function ordenIdCiclo_(id) {
+  return ID_CICLO_REGEX_.test(id) ? Number(id.slice(0, 4)) * 10 + (/-II$/.test(id) ? 2 : 1) : NaN;
+}
+
+// Valida y normaliza { id, fechaInicio, fechaFin } de un ciclo nuevo (formato y fechas, sin leer Drive).
+function validarDatosCiclo_(datos) {
+  datos = datos || {};
+  var r = { id: String(datos.id == null ? '' : datos.id).trim(), inicio: String(datos.fechaInicio == null ? '' : datos.fechaInicio), fin: String(datos.fechaFin == null ? '' : datos.fechaFin) };
+  if (!ID_CICLO_REGEX_.test(r.id)) throw new Error('VALIDACION: el ciclo debe tener la forma AAAA-I o AAAA-II, p. ej. 2026-II');
+  if (!fechaIsoValida_(r.inicio) || !fechaIsoValida_(r.fin)) throw new Error('VALIDACION: las fechas deben tener la forma AAAA-MM-DD');
+  if (r.fin <= r.inicio) throw new Error('VALIDACION: la fecha de fin debe ser posterior a la de inicio');
+  return r;
+}
+
+// CA9: el ID nuevo debe ser posterior a todos los existentes y su inicio no puede ser anterior
+// a la Fecha fin del ciclo más reciente (si esa fecha está vacía, solo cuenta la regla del ID).
+function validarOrdenCiclo_(existentes, idNuevo, inicio) {
+  var reciente = null;
+  existentes.forEach(function(c) {
+    var o = ordenIdCiclo_(c.id);
+    if (!isNaN(o) && (!reciente || o > reciente.orden)) reciente = { orden: o, ciclo: c };
+  });
+  if (!reciente) return;
+  if (ordenIdCiclo_(idNuevo) <= reciente.orden) throw new Error('VALIDACION: el ciclo nuevo debe ser posterior al ' + reciente.ciclo.id + ' (por año y semestre)');
+  var finReciente = reciente.ciclo.fechaFin;
+  if (finReciente && inicio < finReciente) throw new Error('VALIDACION: el ciclo nuevo no puede empezar antes del fin del ' + reciente.ciclo.id + ' (' + finReciente + ')');
+}
+
+// Público (Config, CA8). Abre un ciclo: escribe primero la carpeta y la fila ACTIVO
 // en SYS - Ciclos y después crea el resto; si se interrumpe, «Reparar» lo completa.
 function abrirCiclo(instancia, datos) {
   instancia = String(instancia == null ? '' : instancia);
   if (!ID_INSTANCIA_REGEX_.test(instancia)) throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_.formato);
-  datos = datos || {};
-  var idCiclo = String(datos.id == null ? '' : datos.id).trim();
-  var inicio = String(datos.fechaInicio == null ? '' : datos.fechaInicio), fin = String(datos.fechaFin == null ? '' : datos.fechaFin);
-  if (!ID_CICLO_REGEX_.test(idCiclo)) throw new Error('VALIDACION: el ciclo debe tener la forma AAAA-I o AAAA-II, p. ej. 2026-II');
-  if (!fechaIsoValida_(inicio) || !fechaIsoValida_(fin)) throw new Error('VALIDACION: las fechas deben tener la forma AAAA-MM-DD');
-  if (fin <= inicio) throw new Error('VALIDACION: la fecha de fin debe ser posterior a la de inicio');
+  var d = validarDatosCiclo_(datos);
   olvidarInstancia_(instancia);
   var bloqueo = bloquearInstancia_();
   try {
-    var v = validarInstancia_(instancia);
-    exigirInstanciaEditable_(v);
-    if (v.ciclos.some(function(c) { return c.id === idCiclo; })) throw new Error('INSTANCIA: el ciclo ' + idCiclo + ' ya existe');
-    if (v.ciclos.some(function(c) { return c.estado === 'ACTIVO'; })) throw new Error('INSTANCIA: ya hay un ciclo activo; ciérralo en la fase de ciclos');
-    if (v.estado !== 'sin_ciclo') throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_.incompleta);
-    var raiz = completarRaizInstancia_(DriveApp.getFolderById(instancia));
-    var esquema = esquemaValidadoRaiz_(raiz);
-    var existentes = listaIterador_(raiz.carpetaCiclos.getFoldersByName(idCiclo));
-    if (existentes.length > 1) throw new Error('INSTANCIA: hay ' + existentes.length + ' carpetas llamadas ' + NOMBRE_CICLOS_INSTANCIA_ + '/' + idCiclo + '; deja solo una');
-    var carpeta = existentes[0] || raiz.carpetaCiclos.createFolder(idCiclo);
-    var tabla = leerTablaInstancia_(raiz.libro.getSheetByName('SYS - Ciclos'), COLUMNAS_SYS_CICLOS_);
-    var fila = { 'ID ciclo': idCiclo, 'Nombre': 'Ciclo ' + idCiclo, 'Estado': 'ACTIVO', 'Fecha inicio': inicio, 'Fecha fin': fin, 'ID carpeta': carpeta.getId(), 'Fecha apertura': new Date().toISOString() };
-    fila._fila = escribirFilaTablaInstancia_(tabla, fila);
-    completarCicloInstancia_(raiz, cicloDesdeFila_(fila), esquema);
+    return abrirCicloBloqueado_(instancia, d);
+  } finally {
+    olvidarInstancia_(instancia);
+    bloqueo.releaseLock();
+  }
+}
+
+// Cuerpo de abrirCiclo; exige el bloqueo de la instancia ya tomado.
+function abrirCicloBloqueado_(instancia, d) {
+  var idCiclo = d.id, inicio = d.inicio, fin = d.fin;
+  var v = validarInstancia_(instancia);
+  exigirInstanciaEditable_(v, instancia);
+  if (v.ciclos.some(function(c) { return c.id === idCiclo; })) throw new Error('INSTANCIA: el ciclo ' + idCiclo + ' ya existe');
+  if (v.ciclos.some(function(c) { return c.estado === 'ACTIVO'; })) throw new Error('INSTANCIA: ya hay un ciclo activo; ciérralo en la fase de ciclos');
+  if (v.estado !== 'sin_ciclo') throw new Error('INSTANCIA: ' + MOTIVOS_INSTANCIA_.incompleta);
+  validarOrdenCiclo_(v.ciclos, idCiclo, inicio);
+  var raiz = completarRaizInstancia_(DriveApp.getFolderById(instancia));
+  var esquema = esquemaValidadoRaiz_(raiz);
+  var existentes = listaIterador_(raiz.carpetaCiclos.getFoldersByName(idCiclo));
+  if (existentes.length > 1) throw new Error('INSTANCIA: hay ' + existentes.length + ' carpetas llamadas ' + NOMBRE_CICLOS_INSTANCIA_ + '/' + idCiclo + '; deja solo una');
+  var carpeta = existentes[0] || raiz.carpetaCiclos.createFolder(idCiclo);
+  var tabla = leerTablaInstancia_(raiz.libro.getSheetByName('SYS - Ciclos'), COLUMNAS_SYS_CICLOS_);
+  var fila = { 'ID ciclo': idCiclo, 'Nombre': 'Ciclo ' + idCiclo, 'Estado': 'ACTIVO', 'Fecha inicio': inicio, 'Fecha fin': fin, 'ID carpeta': carpeta.getId(), 'Fecha apertura': new Date().toISOString() };
+  fila._fila = escribirFilaTablaInstancia_(tabla, fila);
+  completarCicloInstancia_(raiz, cicloDesdeFila_(fila), esquema);
+  return respuestaInstancia_(instancia);
+}
+
+// INICIO: Cierre de ciclo (CA8, CA9)
+// CA8: tareas publicadas del ciclo con el recuento de entregas TURNED_IN sin recolectar (mismo criterio
+// que cancelarTarea). Sin clase o si Classroom no responde, el recuento es null (sin consultar).
+function entregasPendientesCiclo_(abierta) {
+  return leerTareasInstancia_(abierta).filas
+    .filter(function(f) { return f['Estado'] === 'Completado' && f['ID tarea']; })
+    .map(function(f) {
+      var cuenta = null;
+      if (f['ID clase Classroom']) {
+        try { cuenta = contarEntregasSinRecolectar_(abierta, f['ID clase Classroom'], f['ID tarea']); }
+        catch (e) { cuenta = null; }
+      }
+      return { idTarea: f['ID tarea'], titulo: f['Título'], entregasSinRecolectar: cuenta };
+    });
+}
+
+// Público (Ciclo): ciclos de SYS - Ciclos para la vista, del más reciente al más antiguo.
+function obtenerCiclosInstancia(instancia) {
+  var abierta = abrirInstancia_(instancia);
+  exigirDirector_(abierta);
+  return leerCiclosInstancia_(abierta).map(function(c) {
+    return { id: c.id, nombre: c.nombre, estado: c.estado, fechaInicio: c.fechaInicio, fechaFin: c.fechaFin, fechaCierre: c.fechaCierre,
+      urlCarpeta: c.ids.carpeta ? 'https://drive.google.com/drive/folders/' + c.ids.carpeta : '' };
+  });
+}
+
+// Público (Ciclo): lo que muestra la confirmación de cierre del ciclo activo.
+function obtenerAvisoCierreCiclo(instancia, idCiclo) {
+  var abierta = abrirInstancia_(instancia);
+  exigirDirector_(abierta);
+  var ciclo = cicloActivoParaCierre_(abierta, idCiclo);
+  return { ciclo: ciclo.id, tareas: entregasPendientesCiclo_(abrirInstanciaCiclo_(instancia, ciclo.nombre)) };
+}
+
+function cicloActivoParaCierre_(abierta, idCiclo) {
+  var id = String(idCiclo == null ? '' : idCiclo).trim().replace(/^Ciclo /, '');
+  var ciclo = leerCiclosInstancia_(abierta).find(function(c) { return c.id === id; });
+  if (!ciclo) throw new Error('INSTANCIA: ciclo desconocido');
+  if (ciclo.estado !== 'ACTIVO') throw new Error('VALIDACION: solo se puede cerrar el ciclo activo');
+  return ciclo;
+}
+
+// Cancela las operaciones sin publicar de SYS - Tareas y marca el ciclo CERRADO con su Fecha cierre.
+// No toca Classroom ni los archivos. Exige el bloqueo ya tomado y un ciclo ACTIVO.
+function cerrarCicloBloqueado_(abierta, ciclo) {
+  var tareas = leerTareasInstancia_(abrirInstanciaCiclo_(abierta.id, ciclo.nombre));
+  var columna = tareas.tabla.encabezados.indexOf('Estado') + 1;
+  tareas.filas.forEach(function(f) {
+    if (f['Estado'] !== 'Completado' && f['Estado'] !== 'Cancelado') tareas.hoja.getRange(f.fila, columna).setValue('Cancelado');
+  });
+  var tabla = leerTablaInstancia_(libroInstancia_(abierta, 'instancia').getSheetByName('SYS - Ciclos'), COLUMNAS_SYS_CICLOS_);
+  escribirCeldaTablaInstancia_(tabla, ciclo.fila, 'Estado', 'CERRADO');
+  escribirCeldaTablaInstancia_(tabla, ciclo.fila, 'Fecha cierre', new Date().toISOString());
+}
+
+// Público (Ciclo, CA8). La instancia queda en sin_ciclo.
+function cerrarCiclo(instancia, idCiclo) {
+  var abierta = abrirInstancia_(instancia, true);
+  exigirDirector_(abierta);
+  var bloqueo = bloquearInstancia_();
+  try {
+    cerrarCicloBloqueado_(abierta, cicloActivoParaCierre_(abierta, idCiclo));
+    olvidarInstancia_(instancia);
     return respuestaInstancia_(instancia);
   } finally {
     olvidarInstancia_(instancia);
     bloqueo.releaseLock();
   }
 }
+
+// Público (Ciclo, CA9). Valida primero el ciclo nuevo y solo después cierra y abre, con un único bloqueo.
+// Si abrir falla tras el cierre, el error se propaga y la instancia queda en sin_ciclo (Config reintenta).
+function cerrarYAbrirCiclo(instancia, idActual, datosNuevo) {
+  var abierta = abrirInstancia_(instancia, true);
+  exigirDirector_(abierta);
+  var d = validarDatosCiclo_(datosNuevo);
+  var bloqueo = bloquearInstancia_();
+  try {
+    var actual = cicloActivoParaCierre_(abierta, idActual);
+    var ciclos = leerCiclosInstancia_(abierta);
+    // VALIDACION (no INSTANCIA): el cliente muestra el error en el formulario, sin el aviso global de instancia.
+    if (ciclos.some(function(c) { return c.id === d.id; })) throw new Error('VALIDACION: el ciclo ' + d.id + ' ya existe');
+    validarOrdenCiclo_(ciclos, d.id, d.inicio);
+    cerrarCicloBloqueado_(abierta, actual);
+    olvidarInstancia_(instancia);
+    return abrirCicloBloqueado_(instancia, d);
+  } finally {
+    olvidarInstancia_(instancia);
+    bloqueo.releaseLock();
+  }
+}
+// FIN: Cierre de ciclo
 
 // Público: lo usa Config al pegar una URL o un ID.
 function consultarInstancia(texto) {
@@ -606,8 +733,75 @@ function abrirInstancia_(id, escritura) {
     if (validacion.estado !== 'ok') throw new Error('INSTANCIA: ' + (MOTIVOS_INSTANCIA_[validacion.estado] || validacion.estado));
     datos = recordarInstancia_(id, validacion);
   }
+  var correo = correoSesion_();
+  var rol = rolUsuario_(datos, correo);
+  if (!rol) throw new Error('PERMISO: sin acceso');
+  if (escritura && rol !== 'director') throw new Error('PERMISO: solo el director');
   if (escritura && !datos.editable) throw new Error('PERMISO: solo lectura');
-  return datos;
+  return Object.assign({}, datos, { rol: rol, correo: correo });
+}
+
+// Roles (CA1, CA5)
+function normalizarCorreo_(correo) {
+  return String(correo == null ? '' : correo).trim().toLowerCase();
+}
+
+function correoSesion_() {
+  try { return normalizarCorreo_(Session.getActiveUser().getEmail()); } catch (e) { return ''; }
+}
+
+// Lee SYS - Usuarios: { roles: { correo: rol }, avisos }. Solo cuentan las filas activas (Activo = Sí);
+// un rol inválido o un correo repetido no da acceso y genera un aviso.
+function analizarUsuarios_(hoja) {
+  var r = { roles: {}, avisos: [] };
+  var filas = leerTablaInstancia_(hoja, COLUMNAS_SYS_USUARIOS_).filas;
+  var cuenta = {};
+  filas.forEach(function(f) { var c = normalizarCorreo_(f['Correo']); if (c) cuenta[c] = (cuenta[c] || 0) + 1; });
+  var repetidos = {};
+  filas.forEach(function(f) {
+    var c = normalizarCorreo_(f['Correo']);
+    if (!c || !/^s[ií]$/i.test(String(f['Activo']).trim())) return;
+    var rol = String(f['Rol']).trim().toLowerCase();
+    if (cuenta[c] > 1) { if (!repetidos[c]) r.avisos.push('SYS - Usuarios: el correo ' + c + ' está repetido; no tiene acceso hasta que quede una sola fila'); repetidos[c] = true; }
+    else if (rol !== 'director' && rol !== 'lector') r.avisos.push('SYS - Usuarios: fila ' + f._fila + ' con rol no válido («' + String(f['Rol']).trim() + '»); no tiene acceso');
+    else r.roles[c] = rol;
+  });
+  return r;
+}
+
+// 'director', 'lector' o null. El propietario de la carpeta raíz es director aunque no figure en la hoja.
+// `abierta` necesita { id, ids }. Caché de 5 minutos por instancia y correo (salvo `sinCache`).
+function rolUsuario_(abierta, correo, sinCache) {
+  correo = normalizarCorreo_(correo);
+  if (!correo) return null;
+  var clave = 'EMPIRIA_ROL_' + abierta.id + '_' + correo;
+  var guardado = sinCache ? null : cacheInstancia_(function(c) { return c.get(clave); });
+  if (guardado) return guardado === 'ninguno' ? null : guardado;
+  var rol = null;
+  var fallo = false;
+  var propietario;
+  try { propietario = normalizarCorreo_(DriveApp.getFolderById(abierta.id).getOwner().getEmail()); } catch (e) { propietario = ''; }
+  if (propietario && propietario === correo) rol = 'director';
+  else if (abierta.ids && abierta.ids.instancia) {
+    try {
+      var hoja = SpreadsheetApp.openById(abierta.ids.instancia).getSheetByName('SYS - Usuarios');
+      if (hoja && encabezadosCoinciden_(hoja, COLUMNAS_SYS_USUARIOS_)) rol = analizarUsuarios_(hoja).roles[correo] || null;
+    } catch (e) { rol = null; fallo = true; }
+  }
+  // Un fallo transitorio al leer SYS - Usuarios no se guarda: el siguiente intento vuelve a leer.
+  if (!sinCache && !fallo) cacheInstancia_(function(c) { c.put(clave, rol || 'ninguno', SEGUNDOS_CACHE_INSTANCIA_); });
+  return rol;
+}
+
+function exigirDirector_(abierta) {
+  if (abierta.rol !== 'director') throw new Error('PERMISO: solo el director');
+}
+
+// Director en los endpoints de Config, que validan sin abrirInstancia_.
+function exigirDirectorRaiz_(id, v) {
+  var rol = rolUsuario_({ id: id, ids: v.ids }, correoSesion_(), true);
+  if (!rol) throw new Error('PERMISO: sin acceso');
+  if (rol !== 'director') throw new Error('PERMISO: solo el director');
 }
 
 // Abre un libro o carpeta de la instancia por ID; si falla, la caché deja de valer.
@@ -651,12 +845,6 @@ function abrirInstanciaCiclo_(instancia, ciclo, escritura) {
   var abierto = abrirCicloInstancia_(abierta, ciclo, escritura);
   var ids = Object.assign({}, abierta.ids, { bd: abierto.ids.bd, registro: abierto.ids.registro, plantillas: abierto.ids.plantillas, consolidados: abierto.ids.consolidados });
   return Object.assign({}, abierta, { ids: ids, ciclo: abierto });
-}
-
-// Solo para el editor de Registro*: usa el ciclo ACTIVO de la instancia.
-function abrirInstanciaCicloActivo_(instancia, escritura) {
-  var abierta = abrirInstancia_(instancia, escritura);
-  return abrirInstanciaCiclo_(instancia, abierta.cicloActivo, escritura);
 }
 
 // Objeto de esquema.json de la raíz (ya validado al abrir la instancia), con la misma caché.

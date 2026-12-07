@@ -22,9 +22,25 @@ Aplicación web de demostración en Google Apps Script, con interfaz en español
 
 Crea en el editor de Apps Script los archivos de `src/`, conservando sus nombres originales y acentos, sin añadir las carpetas al nombre. La app es multipágina: `doGet` sirve una vista por petición según los parámetros de URL `instancia`, `vista` y `ciclo`.
 
-Las llamadas `include('…')` usan la ruta de carpeta del archivo (`include('comun/Base')`, `include('vistas/partes/CondicionesPrueba')`), tal como `clasp` las conserva en el proyecto.
+Las llamadas `include('…')` usan la ruta de carpeta del archivo (`include('comun/Base')`, `include('vistas/partes/TablaPublicaciones')`), tal como `clasp` las conserva en el proyecto.
 
 Previsualiza mediante **Deploy → Test deployments** con un despliegue de aplicación web. Abrir una vista directamente no evalúa las inclusiones del servidor. No hay compilación de la aplicación; las pruebas locales se describen abajo.
+
+### Permisos (scopes de OAuth)
+
+`src/appsscript.json` declara los `oauthScopes` de forma explícita, así que Apps Script no los infiere del código y la pantalla de autorización muestra solo estos:
+
+| Scope | Para qué |
+|---|---|
+| `classroom.courses.readonly` | Listar y leer los cursos donde la cuenta es profesora (vista Clases). |
+| `classroom.rosters.readonly` | Comprobar que la cuenta es profesora de la clase y listar sus estudiantes. |
+| `classroom.profile.emails` | Leer el correo de cada estudiante al darlo de alta en `SYS - Personas`. |
+| `classroom.coursework.students` | Crear y borrar tareas y leer sus entregas (CU-002 y recolección). |
+| `drive` | Crear la instancia, copiar `Empiria_Registro` y mover o proteger las copias de cada tarea. |
+| `spreadsheets` | Leer y escribir las bases de datos, el registro y las plantillas. |
+| `userinfo.email` | Identificar la cuenta que abre la aplicación (`Session.getActiveUser`). |
+
+`ScriptApp.getService().getUrl()` no necesita permiso propio, por eso no se declara `script.scriptapp` (solo haría falta para crear disparadores). Si se añade una API nueva, hay que sumar su scope aquí; tras cambiarlos, cada persona debe volver a autorizar la aplicación.
 
 ### Subir con clasp
 
@@ -43,21 +59,21 @@ npm run subir            # clasp push
 
 Cada ejecución opera sobre una **instancia**: una carpeta de Drive cuyo ID llega como `?instancia=ID` en la URL de la aplicación. Sin ese parámetro, o con una carpeta inválida o incompleta, `doGet` sirve la vista `Config` («Configuración de Empiria»), que permite crear una instancia nueva, abrir una existente pegando su URL o ID, y generar lo que falte. Una instancia (estructura v2) es una **raíz** con `esquema.json` (columnas de negocio editables de las tablas `R - …` y `DB - …`), el libro `Empiria_Instancia` (`CFG - Parámetros`, `CFG - Catálogos`, `SYS - Instancia`, `SYS - Usuarios`, `SYS - Ciclos`) y la carpeta `Ciclos/`, con una subcarpeta por ciclo (`Empiria_Base_de_Datos`, `Empiria_Registro`, `Plantillas/`, `Consolidados/`). Config crea la raíz, abre el primer ciclo y edita el esquema (`?instancia=ID&vista=config`): «Guardar y aplicar» repara el ciclo activo sin borrar datos. Las instancias v1 se marcan como antiguas: se crea una raíz nueva.
 
-Todos los endpoints de la app reciben el ID de la instancia como primer argumento (`llamarServidor` lo antepone) y la revalidan en el servidor; los de datos de ciclo reciben además el ciclo (`llamarServidorCiclo`). Parámetros y catálogos se leen y guardan en la instancia; Plantillas enlaza su subcarpeta y los consolidados se crean en `Consolidados`. El despliegue previsto es *Ejecutar como: usuario que accede*, con los ámbitos `drive` y `spreadsheets`: cada usuario autoriza el acceso a su Drive y solo abre las carpetas a las que tiene acceso. Con acceso de lector, la app funciona, pero guardar un parámetro o crear un consolidado responde `PERMISO: solo lectura`. Diseño en la [especificación de instancias](docs/spec.md) y la de [instancia por ciclo](docs/spec-instancia-ciclo.md).
+Todos los endpoints de la app reciben el ID de la instancia como primer argumento (`llamarServidor` lo antepone) y la revalidan en el servidor; los de datos de ciclo reciben además el ciclo (`llamarServidorCiclo`). Parámetros y catálogos se leen y guardan en la instancia; Plantillas enlaza su subcarpeta y los consolidados se crean en `Consolidados`. El despliegue previsto es *Ejecutar como: usuario que accede*, con los ámbitos de [Permisos](#permisos-scopes-de-oauth): cada usuario autoriza el acceso a su Drive y Classroom y solo abre las carpetas a las que tiene acceso. **Roles.** El rol sale de `SYS - Usuarios` (`director` o `lector`; se cachea 5 minutos) y una cuenta sin alta ve «acceso denegado». Todas las escrituras exigen director y responden `PERMISO: solo el director`. El lector necesita acceso de lectura en Drive a la raíz y a las carpetas de los ciclos. Con ese acceso también puede abrir directamente las hojas, incluida `SYS - Personas` con correos y nombres de estudiantes: el rol limita la app, no Drive. Comparte solo con quien deba ver esos datos. Diseño en la [especificación de instancias](docs/spec.md) y la de [instancia por ciclo](docs/spec-instancia-ciclo.md).
 
 **Datos.** Las instancias nuevas se crean sin filas de ejemplo; los datos de prueba viven en `tests/fixtures/` y solo los usan los tests y la vista local. **Reportes** usa el lector real (`obtenerDatosReportes(instancia, …)`, ver [mapeo CU-005](docs/MAPEO_SHEETS_CU005.md)): lee las tablas de la instancia, excluye las bajas aprobadas y, con una BD sin filas, muestra el estado vacío. Ya no se lee `BASE_DATOS_EMPIRIA`.
 
-**Desde el editor.** Las funciones privadas `Registro*_` toman la instancia de la Script Property `EMPIRIA_INSTANCIA_EDITOR` (ver la [guía de prueba](docs/PRUEBA_REGISTRO_CLASSROOM.md)).
+**Recolección.** El director recolecta las entregas `TURNED_IN` de una tarea con «Recolectar entregas» en Tareas (`recolectarTarea`, 4 min 30 s por llamada; «Continuar» procesa los pendientes). Las funciones `Registro*_` reciben la instancia y el ciclo ya abiertos con rol director; ya no hay puntos de entrada del editor ni `EMPIRIA_ADMINISTRADORES`/`EMPIRIA_INSTANCIA_EDITOR`.
 
 **Recorrido real en Apps Script (a cargo del usuario):**
 
-1. Copiar `src/` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar `drive` y `spreadsheets`.
+1. Copiar `src/` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar los ámbitos de Classroom, Drive y Sheets.
 2. Abrir la URL sin parámetros: debe verse Config.
 3. Crear una instancia, abrir el primer ciclo y abrir el enlace `?instancia=ID`.
 4. Comprobar Reportes (vacío hasta registrar investigadores), Configuración, Plantillas y un consolidado; añadir una columna en el esquema y «Guardar y aplicar».
 5. Borrar una pestaña de la BD, recargar y usar «Generar lo que falta».
-6. Con otra cuenta con acceso de lector, comprobar `PERMISO: solo lectura` al guardar.
-7. Fijar `EMPIRIA_INSTANCIA_EDITOR` y ejecutar `prepararPruebaRegistro_` desde el editor.
+6. Con otra cuenta con acceso de lector, comprobar `PERMISO: solo el director` al guardar.
+7. Publicar una tarea de prueba, enviarla desde una cuenta de estudiante y usar «Recolectar entregas».
 
 ## Actualización con Alpine.js
 
@@ -86,7 +102,7 @@ npm run test:browser
 
 Las pruebas componen los HTML, ejecutan Alpine real y prueban los endpoints bajo dobles de los servicios de Google. No despliegan ni necesitan una cuenta de Google. GitHub Actions ejecuta estas comprobaciones al subir cambios y en los pull requests.
 
-La publicación es una simulación de Classroom; no hay inicio de sesión propio: la cuenta es la de Google que abre la aplicación. El despliegue en Apps Script queda pospuesto. La configuración y los límites de esta demo están en la guía.
+La publicación de tareas usa Google Classroom (CU-002); no hay inicio de sesión propio: la cuenta es la de Google que abre la aplicación. El despliegue en Apps Script queda pospuesto. La configuración y los límites de esta demo están en la guía.
 
 ## Registro y recolección con Sheets
 

@@ -16,7 +16,6 @@
         
 <!-- INICIO: view-tareas -->
         <div id="view-tareas" class="view-panel space-y-6 flex-1 flex flex-col justify-between">
-          <p class="reporte-nota">Demostración: la publicación se procesa en Apps Script y simula Google Classroom.</p>
           <p x-show="$store.tareas.cargandoPlantillas" role="status" class="reporte-nota"><i class="fa-solid fa-spinner spinner" aria-hidden="true"></i> Cargando plantillas…</p>
           <div x-show="$store.tareas.errorPlantillas" role="alert" class="reporte-alerta"><span x-text="$store.tareas.errorPlantillas"></span> <button type="button" class="filtro-pill" @click="$store.tareas.cargarPlantillas(true)" :disabled="$store.tareas.cargandoPlantillas">Reintentar plantillas</button></div>
           <p x-show="!$store.tareas.cargandoPlantillas && !$store.tareas.errorPlantillas && !$store.tareas.disponibles.length" role="status" class="reporte-nota">No hay plantillas disponibles para asignar una tarea.</p>
@@ -45,7 +44,10 @@
 
                 <div class="flex items-center glass-input rounded-xl px-4 py-2.5">
                   <label for="input-clase-context" class="font-bold text-xs text-blue-700 w-20">Clase</label>
-                  <input id="input-clase-context" aria-label="Clase del ciclo" type="text" :value="$store.tareas.clase" readonly class="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none w-full">
+                  <select id="input-clase-context" aria-label="Clase de Classroom" x-model="$store.tareas.formulario.claseId" class="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none w-full">
+                    <option value="" x-text="$store.tareas.contexto.clases.length ? 'Elige una clase' : 'Sin clases vinculadas'"></option>
+                    <template x-for="c in $store.tareas.contexto.clases" :key="c.id"><option :value="c.id" x-text="c.nombre + (c.seccion ? ' · ' + c.seccion : '')"></option></template>
+                  </select>
                 </div>
               </div>
 
@@ -116,6 +118,56 @@
             <p class="text-sm text-slate-600 max-w-sm">Para publicar una nueva actividad de seguimiento en Google Classroom, haz clic en el botón de abajo.</p>
           </div>
 
+          <section id="tareas-publicadas" aria-labelledby="titulo-tareas-publicadas" class="glass-card rounded-2xl p-6" x-show="$store.tareas.publicadas.length">
+            <h2 id="titulo-tareas-publicadas" class="font-extrabold text-blue-700 text-xl tracking-tight mb-3">Tareas publicadas</h2>
+            <div class="overflow-x-auto">
+            <table class="tabla-apilable w-full text-sm text-left">
+              <caption class="sr-only">Tareas publicadas en Classroom en este ciclo</caption>
+              <thead><tr><th scope="col">Tarea</th><th scope="col">Clase</th><th scope="col">Entrega</th><th scope="col">Classroom</th><th scope="col">Acciones</th></tr></thead>
+              <tbody id="tabla-tareas-publicadas">
+                <template x-for="t in $store.tareas.publicadas" :key="t.idOperacion">
+                  <tr :data-operacion="t.idOperacion">
+                    <td x-text="t.titulo"></td>
+                    <td x-text="$store.tareas.nombreClase(t.idClase)"></td>
+                    <td x-text="$store.tareas.fechaLimiteTexto(t)"></td>
+                    <td class="whitespace-nowrap"><a x-show="$store.tareas.enlaceSeguro(t)" :href="$store.tareas.enlaceSeguro(t) || null" target="_blank" rel="noopener noreferrer">Abrir en Classroom ↗</a><small x-show="!$store.tareas.enlaceSeguro(t)">Sin enlace</small></td>
+                    <td class="whitespace-nowrap space-x-2">
+                      <button type="button" class="filtro-pill whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium border border-blue-300 text-blue-700" data-accion="recolectar-tarea" :disabled="!!$store.tareas.recolectando || $store.tareas.cancelando || $store.tareas.publicando || $store.ciclo.cerrado" @click="recolectarEntregasTarea(t.idOperacion)">
+                        <i class="fa-solid" :class="$store.tareas.recolectando === t.idOperacion ? 'fa-spinner fa-spin' : 'fa-download'" aria-hidden="true"></i>
+                        <span x-text="$store.tareas.recolectando === t.idOperacion ? 'Recolectando…' : 'Recolectar entregas'"></span>
+                      </button>
+                      <button type="button" class="filtro-pill whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium border border-slate-300 text-red-700" data-accion="cancelar-tarea" :disabled="$store.tareas.cancelando || $store.tareas.publicando || !!$store.tareas.recolectando || $store.ciclo.cerrado" @click="cancelarTareaPublicada(t.idOperacion)">Cancelar tarea</button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            </div>
+            <p id="error-recoleccion" role="alert" class="mt-3 text-sm text-red-700" x-show="$store.tareas.errorRecoleccion" x-text="$store.tareas.errorRecoleccion"></p>
+            <template x-if="$store.tareas.informeRecoleccion">
+              <div id="informe-recoleccion" class="mt-4 rounded-xl border border-slate-200 p-4 text-sm" role="status" aria-live="polite">
+                <h3 class="font-bold text-slate-900">Recolección de «<span x-text="$store.tareas.informeRecoleccion.titulo"></span>»</h3>
+                <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+                  <div><dt class="text-xs text-slate-600">Recolectadas</dt><dd class="text-xl font-bold text-slate-900" data-recuento="recolectadas" x-text="$store.tareas.informeRecoleccion.recolectadas"></dd></div>
+                  <div><dt class="text-xs text-slate-600">Sin cambios</dt><dd class="text-xl font-bold text-slate-900" data-recuento="sinCambios" x-text="$store.tareas.informeRecoleccion.sinCambios"></dd></div>
+                  <div><dt class="text-xs text-slate-600">Omitidas (no enviadas)</dt><dd class="text-xl font-bold text-slate-900" data-recuento="omitidas" x-text="$store.tareas.informeRecoleccion.omitidas"></dd></div>
+                  <div><dt class="text-xs text-slate-600">Con error</dt><dd class="text-xl font-bold text-slate-900" data-recuento="errores" x-text="$store.tareas.informeRecoleccion.errores.length"></dd></div>
+                </dl>
+                <div class="mt-3 flex flex-wrap items-center gap-3" x-show="$store.tareas.informeRecoleccion.pendientes.length">
+                  <p>Quedan <strong x-text="$store.tareas.informeRecoleccion.pendientes.length"></strong> entregas por procesar.</p>
+                  <button id="btn-continuar-recoleccion" type="button" class="filtro-pill whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium border border-blue-300 text-blue-700" :disabled="!!$store.tareas.recolectando" @click="recolectarEntregasTarea($store.tareas.informeRecoleccion.idOperacion, true)">
+                    <span x-text="$store.tareas.recolectando ? 'Recolectando…' : 'Continuar'"></span>
+                  </button>
+                </div>
+                <ul id="errores-recoleccion" class="mt-3 list-disc pl-5 space-y-1" x-show="$store.tareas.informeRecoleccion.errores.length">
+                  <template x-for="(e, i) in $store.tareas.informeRecoleccion.errores" :key="i">
+                    <li><strong x-text="e.estudiante"></strong>: <span x-text="e.mensaje"></span></li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+          </section>
+
           <div class="flex justify-end pt-4">
             <button id="btn-asignar-tarea" :disabled="$store.tareas.cargandoPlantillas || $store.tareas.publicando || $store.ciclo.cerrado" :class="{ 'btn-disabled': $store.ciclo.cerrado }" onclick="toggleFormTarea(true)" class="glass-card hover:bg-blue-50 border border-blue-200 text-blue-700 font-bold px-6 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-sm transition-all transform active:scale-95">
               <span>Asignar tarea</span>
@@ -138,8 +190,8 @@
       </div>
       
       <div>
-        <h3 id="titulo-exito" class="text-xl font-bold text-slate-900">¡Actividad simulada registrada!</h3>
-        <p class="text-xs text-slate-600 mt-1" id="mensaje-exito-detalle">La simulación del servidor terminó correctamente. No se publicó en Classroom.</p>
+        <h3 id="titulo-exito" class="text-xl font-bold text-slate-900">¡Actividad publicada!</h3>
+        <p class="text-xs text-slate-600 mt-1" id="mensaje-exito-detalle">La actividad se publicó en Google Classroom.</p>
       </div>
 
       <button type="button" onclick="aceptarModalExito()" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold py-2.5 rounded-xl border border-emerald-300/40 shadow-lg active:scale-95 transition-all text-sm">
@@ -150,7 +202,6 @@
   
 <!-- FIN: modal-exito -->
 
-  <?!= include('vistas/partes/CondicionesPrueba'); ?>
   <?!= include('comun/Base'); ?>
   <?!= include('scripts/partes/Tareas'); ?>
   <?!= include('scripts/Tareas'); ?>

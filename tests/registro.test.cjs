@@ -94,12 +94,15 @@ test('no ejecuta fórmulas introducidas como datos ni normaliza ausentes como ce
   assert.throws(() => s.valorRegistro_(Infinity), /NUMERO_INVALIDO/);
 });
 
-test('sin identidad administrativa explícita falla cerrado antes de acceder a Google', () => {
-  const s = servidorDemo({ servicios: {
-    Session: { getActiveUser: () => ({ getEmail: () => '' }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) }
-  } });
-  assert.throws(() => s.configuracionRegistro_(), /ACCESO_DENEGADO/);
+test('CA22: configuracionRegistro_ exige una instancia abierta con rol director', () => {
+  const s = servidorDemo();
+  const abierta = rol => ({ id: 'inst', rol, correo: 'docente@example.test', ids: { bd: 'bd', registro: 'registro' }, ciclo: { ids: { bd: 'bd' } } });
+  s.esquemaInstancia_ = () => ({}); s.expandirEsquema_ = () => ({ version: 4 });
+  assert.throws(() => s.configuracionRegistro_(abierta('lector')), /^Error: PERMISO: solo el director/);
+  assert.throws(() => s.configuracionRegistro_(), /TypeError/);
+  assert.throws(() => s.configuracionRegistro_({ ...abierta('director'), ids: { bd: 'x', registro: 'x' } }), /CONFIGURACION_INVALIDA/);
+  const config = s.configuracionRegistro_(abierta('director'));
+  assert.deepEqual([config.instancia, config.bd, config.plantilla, config.correo, config.esquema.version], ['inst', 'bd', 'registro', 'docente@example.test', 4]);
 });
 
 test('una reserva interrumpida restaura el mismo ID solo con contenido único exacto', () => {

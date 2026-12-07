@@ -190,3 +190,52 @@ test('CA15/CA21: lee por nombre con columnas desordenadas y una columna esperada
   const p = plano(s.obtenerDatosReportes(id, 'Ciclo 2026-II')).investigadores[0].publicaciones[0];
   assert.deepEqual([p.titulo, p.cuartil, p.pais, p.ciudad, p.lugar], ['Revista X', 'Q1', 'Perú', '', 'Perú']);
 });
+
+// Corte 6 de flujos reales: comparativo entre ciclos (CA26).
+test('CA26: el comparativo cuenta filas por tabla y investigadores Verificada distintos de cada ciclo', () => {
+  const { s, id, drive } = lector();
+  agregarFilas(drive, 'DB - Journal', [{ ID: 'J-1' }, { ID: 'J-2' }]);
+  agregarFilas(drive, 'SYS - Personas', [
+    { 'ID investigador Empiria': 'P-1', 'Estado identidad': 'Verificada' }, { 'ID investigador Empiria': 'P-1', 'Estado identidad': 'Verificada' },
+    { 'ID investigador Empiria': 'P-2', 'Estado identidad': 'Pendiente' }
+  ]);
+  s.cerrarCiclo(id, '2026-II');
+  s.abrirCiclo(id, { id: '2027-I', fechaInicio: '2027-03-01', fechaFin: '2027-07-01' });
+  const r = plano(s.obtenerComparativoCiclos(id));
+  assert.ok(r.tablas.includes('DB - Journal') && r.tablas.every(t => /^DB - /.test(t)));
+  assert.deepEqual(r.ciclos.map(c => [c.id, c.estado]).slice(0, 2), [['2027-I', 'ACTIVO'], ['2026-II', 'CERRADO']]);
+  const [nuevo, viejo] = r.ciclos;
+  assert.equal(viejo.filas['DB - Journal'], 2);
+  assert.equal(viejo.investigadores, 1);
+  assert.equal(viejo.error, '');
+  assert.equal(nuevo.filas['DB - Journal'], 0);
+  assert.equal(nuevo.investigadores, 0);
+});
+
+test('CA26: un ciclo cuya BD no abre sale con error y no rompe el resto; el lector también lo ve', () => {
+  const { s, id, drive } = lector();
+  agregarFilas(drive, 'DB - Journal', [{ ID: 'J-1' }]);
+  s.cerrarCiclo(id, '2026-II');
+  s.abrirCiclo(id, { id: '2027-I', fechaInicio: '2027-03-01', fechaFin: '2027-07-01' });
+  const idBd = libroCiclo(drive, id).id;
+  const original = s.SpreadsheetApp;
+  s.SpreadsheetApp = { openById(x) { if (x === idBd) throw new Error('sin acceso'); return original.openById(x); } };
+  const [nuevo, viejo] = plano(s.obtenerComparativoCiclos(id)).ciclos;
+  assert.match(viejo.error, /^No se pudo abrir/);
+  assert.equal(viejo.investigadores, null);
+  assert.ok(Object.values(viejo.filas).every(v => v === null));
+  assert.equal(nuevo.error, '');
+  assert.equal(nuevo.filas['DB - Journal'], 0);
+});
+
+test('CA26: una tabla DB - … inexistente es null y no 0', () => {
+  const { s, id, drive } = lector();
+  s.cerrarCiclo(id, '2026-II');
+  s.abrirCiclo(id, { id: '2027-I', fechaInicio: '2027-03-01', fechaFin: '2027-07-01' });
+  const bd = libroCiclo(drive, id).api; // ciclo cerrado: la validación solo exige el activo
+  bd.deleteSheet(bd.getSheetByName('DB - Journal'));
+  const [nuevo, viejo] = plano(s.obtenerComparativoCiclos(id)).ciclos;
+  assert.equal(viejo.filas['DB - Journal'], null);
+  assert.equal(viejo.filas['DB - Conferencia'], 0);
+  assert.equal(nuevo.filas['DB - Journal'], 0);
+});

@@ -2,11 +2,12 @@
 // Única fuente de las pestañas de la raíz y del ciclo: la usan validarInstancia_, repararInstancia y abrirCiclo.
 var COLUMNAS_META_DESTINO_ = ['ID investigador (registrante)', 'Ciclo académico', 'ID tarea / Classroom', 'ID entrega', 'Fecha y hora de guardado', 'Fecha última actualización', 'Fuente', 'Estado de validación', 'ID origen'];
 var COLUMNAS_SYS_INSTANCIA_ = ['Clave', 'Valor'];
-var COLUMNAS_SYS_TAREAS_ = ['ID operación', 'ID tarea', 'Ciclo', 'ID clase Classroom', 'Título', 'Descripción', 'ID plantilla', 'Hoja inicial', 'Hoja final', 'Fecha límite', 'Estado', 'Fecha registro', 'Simulación'];
+var COLUMNAS_SYS_TAREAS_ = ['ID operación', 'ID tarea', 'Ciclo', 'ID clase Classroom', 'Título', 'Descripción', 'ID plantilla', 'Hoja inicial', 'Hoja final', 'Fecha límite', 'Estado', 'Fecha registro', 'Enlace Classroom'];
+var COLUMNAS_SYS_CLASES_ = ['ID clase Classroom', 'Nombre', 'Sección', 'Enlace', 'Estado', 'Fecha vínculo'];
 var COLUMNAS_CFG_PARAMETROS_ = ['Código', 'Valor', 'Tipo', 'Grupo', 'Caso de uso', 'Descripción', 'Editable'];
 var COLUMNAS_CFG_CATALOGOS_ = ['Catálogo', 'ID', 'Descripción', 'Extra (JSON)'];
 var COLUMNAS_SYS_USUARIOS_ = ['Correo', 'Rol', 'Nombre', 'Activo'];
-var COLUMNAS_SYS_CICLOS_ = ['ID ciclo', 'Nombre', 'Estado', 'Fecha inicio', 'Fecha fin', 'ID carpeta', 'ID base de datos', 'ID registro', 'ID carpeta plantillas', 'ID carpeta consolidados', 'Versión esquema', 'Fecha apertura'];
+var COLUMNAS_SYS_CICLOS_ = ['ID ciclo', 'Nombre', 'Estado', 'Fecha inicio', 'Fecha fin', 'ID carpeta', 'ID base de datos', 'ID registro', 'ID carpeta plantillas', 'ID carpeta consolidados', 'Versión esquema', 'Fecha apertura', 'Fecha cierre'];
 var CLAVES_SYS_INSTANCIA_ = ['VERSION_ESTRUCTURA', 'ID_CARPETA', 'ID_ESQUEMA', 'ID_CARPETA_CICLOS', 'FECHA_CREACION'];
 var CLAVES_SYS_CICLO_ = ['ID_CARPETA_INSTANCIA', 'ID_CICLO', 'VERSION_ESQUEMA'];
 var HOJAS_CON_ACTIVIDADES_ = ['R - Proyectos internos', 'R - Semilleros', 'R - Grupo Investigación'];
@@ -48,6 +49,7 @@ function pestanasCicloInstancia_(esquema, descripciones) {
     bd.push({ nombre: t.title, columnas: t.columns, filas: t.rows, enums: t.enums });
   });
   bd.push({ nombre: 'SYS - Tareas', columnas: COLUMNAS_SYS_TAREAS_, oculta: true, texto: true });
+  bd.push({ nombre: 'SYS - Clases', columnas: COLUMNAS_SYS_CLASES_, oculta: true, texto: true });
   bd.push({ nombre: 'SYS - Ciclo', columnas: COLUMNAS_SYS_INSTANCIA_, oculta: true, texto: true });
 
   registro.push({ nombre: 'LEER PRIMERO', columnas: ['Instrucciones'], filas: [
@@ -84,7 +86,7 @@ function catalogosHojaInstancia_(hoja) {
 }
 
 // Catálogos reales de la raíz (CA7). Sin ciclosAcademicos (los ciclos viven en SYS - Ciclos)
-// ni clases de Classroom: clasesClassroom se añade a mano por ciclo.
+// ni clases de Classroom (viven en SYS - Clases de cada ciclo).
 function filasCatalogosInstancia_() {
   var filas = [];
   function agregar(catalogo, id, descripcion, extra) { filas.push([catalogo, id, descripcion, extra ? JSON.stringify(extra) : '']); }

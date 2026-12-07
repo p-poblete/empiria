@@ -396,7 +396,7 @@ test('CA12: doGet con la instancia lista inyecta datos del ciclo; vista=config s
   const datos = JSON.parse(servida[0].plantilla.datos);
   assert.deepEqual(datos.instancia, { id, nombre: 'Empiria · Grupo A', editable: true, urlPlantillas: 'https://drive.google.com/drive/folders/' + drive.hija(carpetaCicloDe(drive, id).id, 'Plantillas').id });
   assert.equal(datos.urlApp, 'https://script.google.com/macros/s/X/exec');
-  assert.deepEqual(datos.usuario, { correo: 'u@example.com' });
+  assert.deepEqual(datos.usuario, { correo: 'u@example.com', rol: 'director' });
   assert.deepEqual(datos.ciclos, { lista: [{ nombre: 'Ciclo 2026-II', estado: 'ACTIVO' }], vigente: 'Ciclo 2026-II' });
   assert.equal(datos.ciclo, 'Ciclo 2026-II');
   assert.equal(datos.configuracionInicial.disponible, true);

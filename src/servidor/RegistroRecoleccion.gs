@@ -1,6 +1,7 @@
-// Recolección explícita desde el editor. Nunca se ejecuta al abrir la web.
+// Recolección explícita (botón de Tareas, recolectarTarea). Nunca se ejecuta al abrir la web.
 function huellaRegistro_(valores) {
-  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(valores), Utilities.Charset.UTF_8));
+  // Prefijo «h»: base64 web-safe puede empezar por «-», que normalizarCeldaDestinoRegistro_ escapa con «'» y rompería la comparación.
+  return 'h' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(valores), Utilities.Charset.UTF_8));
 }
 
 function destinoCapturaRegistro_(registro, origenes, contexto) {
@@ -50,8 +51,8 @@ function restaurarIdsPendientesRegistro_(libro, instantanea, origenes) {
   });
 }
 
-function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
-  var contexto = contextoEntregaRegistro_(instancia, idClase, idTarea, idEntrega);
+function recolectarEntregaRegistro_(abierta, idClase, idTarea, idEntrega) {
+  var contexto = contextoEntregaRegistro_(abierta, idClase, idTarea, idEntrega);
   var bloqueo = LockService.getScriptLock();
   bloqueo.waitLock(30000);
   var ejecucion, resumen;
@@ -81,7 +82,7 @@ function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
     var contribuciones = tablaRegistro_(contexto.bd, 'SYS - Contribuciones');
     var bitacora = tablaRegistro_(contexto.bd, 'SYS - Recolecciones');
     var errores = tablaRegistro_(contexto.bd, 'SYS - Errores');
-    resumen = { creados: 0, actualizados: 0, avisos: plan.avisos, idEjecucion: Utilities.getUuid() };
+    resumen = { creados: 0, actualizados: 0, sinCambios: 0, avisos: plan.avisos, idEjecucion: Utilities.getUuid() };
     ejecucion = guardarFilaRegistro_(bitacora, { 'ID ejecución': resumen.idEjecucion, Inicio: new Date(), Estado: 'En proceso', 'ID clase Classroom': contexto.idClase, 'ID tarea Classroom': contexto.idTarea, 'Versión recolector': '1' });
     plan.registros.forEach(function(r) {
       var origen = propios.find(function(o) { return o['Sección origen'] === r.seccion && o['ID registro origen'] === r.id; });
@@ -113,6 +114,8 @@ function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
       var anteriores = tabla.filas.filter(function(f) { return f[destino.clave] === origen['ID registro destino']; });
       if (anteriores.length > 1) errorRegistro_('DESTINO_DUPLICADO');
       var fila = anteriores[0];
+      // Misma huella y destino ya escrito: la copia no cambió desde la última recolección.
+      if (fila && origen['Estado sincronización'] === 'Sincronizado' && String(origen['Huella contenido']) === huellaRegistro_(r.valores.slice(1))) { resumen.sinCambios++; return; }
       var valores = Object.assign({}, fila || {}, destino.campos);
       valores[destino.clave] = origen['ID registro destino'];
       valores['ID investigador (registrante)'] = contexto.idPersona;
@@ -142,6 +145,10 @@ function recolectarEntregaRegistro_(instancia, idClase, idTarea, idEntrega) {
     ejecucion['Registros actualizados'] = resumen.actualizados;
     ejecucion['Registros con error'] = plan.avisos.length;
     guardarFilaRegistro_(bitacora, ejecucion, ejecucion._fila);
+    // Marca la entrega como recolectada: cancelarTarea y el cierre de ciclo cuentan las que no la tienen.
+    var entregas = tablaRegistro_(contexto.bd, 'SYS - Entregas');
+    var vinculada = entregas.filas.find(function(e) { return String(e['ID clase Classroom']) === contexto.idClase && String(e['ID tarea Classroom']) === contexto.idTarea && String(e['ID entrega Classroom']) === contexto.idEntrega; });
+    guardarFilaRegistro_(entregas, Object.assign({}, vinculada, { 'Última recolección': new Date() }), vinculada._fila);
     return resumen;
   } catch (error) {
     try {

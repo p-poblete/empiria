@@ -4,7 +4,7 @@
     <h1 id="view-title" x-text="TITULOS_VISTA[datosServidor.vista].titulo" class="text-xl font-bold text-slate-900 tracking-wide"></h1>
     <p id="view-subtitle" x-text="TITULOS_VISTA[datosServidor.vista].subtitulo" class="text-xs text-slate-600"></p>
     <p id="nombre-instancia" class="text-xs text-slate-600" x-text="'Instancia: ' + datosServidor.instancia.nombre"></p>
-    <p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1" aria-hidden="true"></i><span class="sr-only">Cuenta: </span><span id="cuenta-usuario" x-text="datosServidor.usuario.correo || 'Cuenta de Google'">Cuenta de Google</span></p>
+    <p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1" aria-hidden="true"></i><span class="sr-only">Cuenta: </span><span id="cuenta-usuario" x-text="datosServidor.usuario.correo || 'Cuenta de Google'">Cuenta de Google</span><span id="rol-usuario" class="ml-2 font-semibold" x-text="'· ' + (datosServidor.usuario.rol === 'director' ? 'Director' : 'Lector')"></span></p>
   </div></div>
 
   <div class="flex items-center gap-3">

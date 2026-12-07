@@ -22,11 +22,11 @@
             <p class="text-sm text-slate-600 max-w-xl">Organiza los ciclos, prepara tus actividades y consulta la producción científica desde un mismo lugar.</p>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <a :href="urlVista('tareas')" target="_top" class="acceso-modulo glass-card">
+            <a x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('tareas')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-list-check text-blue-700 mr-2" aria-hidden="true"></i>Asignar actividades</strong><small>Prepara tareas para el ciclo seleccionado.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
             </a>
-            <a :href="urlVista('plantillas')" target="_top" class="acceso-modulo glass-card">
+            <a x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('plantillas')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-file-excel text-blue-700 mr-2" aria-hidden="true"></i>Biblioteca de plantillas</strong><small>Consulta y organiza tus documentos base.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
             </a>
@@ -34,7 +34,7 @@
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-chart-pie text-blue-700 mr-2" aria-hidden="true"></i>Reportes de investigación</strong><small>Revisa indicadores, investigadores y publicaciones.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
             </a>
-            <a :href="urlVista('clases')" target="_top" class="acceso-modulo glass-card">
+            <a x-show="datosServidor.usuario.rol === 'director'" :href="urlVista('clases')" target="_top" class="acceso-modulo glass-card">
               <span><strong class="text-sm text-slate-900"><i class="fa-solid fa-chalkboard-user text-blue-700 mr-2" aria-hidden="true"></i>Clases de investigación</strong><small>Accede al espacio de gestión de clases.</small></span>
               <i class="fa-solid fa-arrow-right text-blue-700" aria-hidden="true"></i>
             </a>

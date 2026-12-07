@@ -114,14 +114,14 @@ test('la baja requiere solicitud y resolución y no se revierte al recolectar ot
   const e = entorno();
   e.s.recolectarEntregaRegistro_();
   const origen = e.bdHojas['SYS - Orígenes'].datos[1][0];
-  const solicitud = e.s.solicitarBajaRegistro_('inst', origen, 'Registro de prueba descartado');
-  assert.equal(e.s.solicitarBajaRegistro_('inst', origen, 'Reintento').idSolicitud, solicitud.idSolicitud);
-  assert.equal(e.s.resolverBajaRegistro_('inst', solicitud.idSolicitud, true, 'Baja verificada').borradoFisico, false);
+  const solicitud = e.s.solicitarBajaRegistro_({}, origen, 'Registro de prueba descartado');
+  assert.equal(e.s.solicitarBajaRegistro_({}, origen, 'Reintento').idSolicitud, solicitud.idSolicitud);
+  assert.equal(e.s.resolverBajaRegistro_({}, solicitud.idSolicitud, true, 'Baja verificada').borradoFisico, false);
   const previo = JSON.stringify(e.bdHojas['DB - Journal'].datos);
   const r = e.s.recolectarEntregaRegistro_();
   assert.equal(r.avisos[0].codigo, 'REGISTRO_RETIRADO');
   assert.equal(JSON.stringify(e.bdHojas['DB - Journal'].datos), previo);
-  assert.throws(() => e.s.resolverBajaRegistro_('inst', solicitud.idSolicitud, false, 'Reescribir resolución'), /NO_PENDIENTE/);
+  assert.throws(() => e.s.resolverBajaRegistro_({}, solicitud.idSolicitud, false, 'Reescribir resolución'), /NO_PENDIENTE/);
 });
 
 test('cambiar el archivo de una entrega ya vinculada se rechaza', () => {
@@ -131,47 +131,6 @@ test('cambiar el archivo de una entrega ya vinculada se rechaza', () => {
   e.s.contextoEntregaRegistro_ = () => ({ ...contexto, idArchivo: 'otra-copia' });
   assert.throws(() => e.s.recolectarEntregaRegistro_(), /COPIA_DE_ENTREGA_CAMBIADA/);
   assert.equal(e.bdHojas['DB - Journal'].datos.length, 2);
-});
-
-test('la preparación crea un borrador individual y al repetir no duplica tarea ni asignaciones', () => {
-  const e = entorno();
-  const propiedades = new Map([['EMPIRIA_INSTANCIA_EDITOR', 'inst'], ['EMPIRIA_PRUEBA_CONFIG', JSON.stringify({ idClase: 'clase', correoInvestigador: 'persona@example.test', ciclo: 'Ciclo 2026-II' })]]);
-  e.s.PropertiesService = { getScriptProperties: () => ({ getProperty: k => propiedades.get(k) || null, setProperty: (k, v) => propiedades.set(k, v) }) };
-  let tarea, creadas = 0;
-  e.s.Classroom = {
-    UserProfiles: { get: () => ({ id: 'usuario', name: { fullName: 'Persona sintética' } }) },
-    Courses: {
-      Teachers: { get: () => ({ userId: 'docente' }) }, Students: { get: () => ({ userId: 'usuario' }) },
-      CourseWork: {
-        list: () => ({ courseWork: tarea ? [tarea] : [] }), get: () => tarea,
-        create: datos => { assert.equal(Object.hasOwn(datos, 'individualStudentOptions'), false); assert.ok(datos.individualStudentsOptions); creadas++; tarea = { ...JSON.parse(JSON.stringify(datos)), id: 'tarea-1' }; return tarea; }
-      }
-    }
-  };
-  e.s.prepararPlantillaRegistro_ = () => ({ idPlantillaTarea: 'plantilla-tarea' });
-  const primera = e.s.prepararPruebaRegistro_();
-  const segunda = e.s.prepararPruebaRegistro_();
-  assert.equal(primera.idTarea, segunda.idTarea);
-  assert.equal(creadas, 1);
-  assert.equal(tarea.state, 'DRAFT');
-  assert.equal(tarea.assigneeMode, 'INDIVIDUAL_STUDENTS');
-  assert.deepEqual(tarea.individualStudentsOptions.studentIds, ['usuario']);
-  assert.equal(tarea.materials[0].driveFile.shareMode, 'STUDENT_COPY');
-  assert.equal(e.bdHojas['SYS - Asignaciones'].datos.length, 2);
-  assert.equal(e.bdHojas['SYS - Secciones asignadas'].datos.length, 5);
-  assert.equal(primera.invitacionesEnviadas, 0);
-});
-
-test('si la cuenta no pertenece a la clase no prepara plantilla ni crea tarea', () => {
-  const e = entorno();
-  e.s.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'EMPIRIA_INSTANCIA_EDITOR' ? 'inst' : k === 'EMPIRIA_PRUEBA_CONFIG' ? JSON.stringify({ idClase: 'clase', correoInvestigador: 'persona@example.test', ciclo: 'Ciclo 2026-II' }) : null }) };
-  let preparadas = 0;
-  e.s.prepararPlantillaRegistro_ = () => { preparadas++; };
-  e.s.Classroom = { UserProfiles: { get: () => ({ id: 'usuario' }) }, Courses: { Teachers: { get() {} }, Students: { get() { throw new Error('No pertenece a la clase'); } } } };
-  assert.throws(() => e.s.prepararPruebaRegistro_(), /No pertenece/);
-  assert.equal(preparadas, 0);
-  assert.equal(e.bdHojas['SYS - Asignaciones'].datos.length, 1);
-  assert.equal(e.bloqueado(), false);
 });
 
 test('la lectura rechaza fórmulas y columnas añadidas en la copia', () => {
@@ -203,4 +162,18 @@ test('CA17: tras quitar una columna del medio de DB - Journal, la escritura cae 
   assert.ok(fila[encabezados.indexOf('ID')].startsWith('BD-'));
   assert.equal(fila[encabezados.indexOf('Ciclo académico')], 'Ciclo 2026-II');
   assert.equal(fila[encabezados.indexOf(esquema.captura.find(c => c.hoja === 'R - Journal').columnas[3])], 'Título de prueba');
+});
+
+test('CA24: repetir una entrega sin cambios sale como sinCambios y deja Última recolección', () => {
+  const e = entorno();
+  const primera = e.s.recolectarEntregaRegistro_();
+  assert.deepEqual([primera.creados, primera.actualizados, primera.sinCambios], [1, 0, 0]);
+  const entregas = e.bdHojas['SYS - Entregas'].datos;
+  assert.ok(entregas[1][entregas[0].indexOf('Última recolección')]);
+  const previo = JSON.stringify(e.bdHojas['DB - Journal'].datos);
+  const segunda = e.s.recolectarEntregaRegistro_();
+  assert.deepEqual([segunda.creados, segunda.actualizados, segunda.sinCambios], [0, 0, 1]);
+  assert.equal(JSON.stringify(e.bdHojas['DB - Journal'].datos), previo);
+  e.copiaHojas['R - Journal'].datos[1][3] = 'Título nuevo';
+  assert.deepEqual([e.s.recolectarEntregaRegistro_().actualizados, e.s.recolectarEntregaRegistro_().sinCambios], [1, 1]);
 });

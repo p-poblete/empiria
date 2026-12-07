@@ -7,7 +7,7 @@ function crearDrive(opciones = {}) {
   let contador = 0;
   const nuevoId = prefijo => prefijo + String(++contador).padStart(20, '0');
   const carpetas = new Map(), archivos = new Map(), libros = new Map();
-  const estado = { escrituras: 0, acceso: 'OWNER', carpetasCreadas: 0 };
+  const estado = { escrituras: 0, copias: 0, acceso: 'OWNER', carpetasCreadas: 0, correo: opciones.correo || 'u@example.com', propietario: opciones.propietario || opciones.correo || 'u@example.com' };
 
   function envolverCarpeta(datos) {
     const c = {
@@ -16,6 +16,7 @@ function crearDrive(opciones = {}) {
       getName: () => datos.nombre,
       isTrashed: () => !!datos.papelera,
       getAccess: () => estado.acceso,
+      getOwner: () => ({ getEmail: () => estado.propietario }),
       getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
       createFolder(nombre) { estado.carpetasCreadas++; return crearCarpeta(nombre, datos.id); },
       // Archivos de texto (esquema.json): contenido en memoria.
@@ -38,6 +39,20 @@ function crearDrive(opciones = {}) {
       getId: () => datos.id, getName: () => datos.nombre, isTrashed: () => !!datos.papelera, getMimeType: () => datos.mime, getDateCreated: () => datos.creado, getDescription: () => datos.descripcion, setDescription(d) { datos.descripcion = d; }, getUrl: () => urlArchivo(datos.id),
       getParents: () => iterador(datos.padre ? [carpetas.get(datos.padre).api] : []),
       moveTo(carpeta) { datos.padre = carpeta.getId(); return datos.api; },
+      // Copia de un libro (hojas y celdas) en `carpeta` o, sin ella, en la misma carpeta.
+      makeCopy(nombreCopia, carpeta) {
+        if (!datos.libro) throw new Error('Solo se copian hojas de cálculo');
+        estado.copias++;
+        const copia = crearLibro(nombreCopia);
+        copia.hojas = datos.libro.hojas.map(h => {
+          const n = crearHoja(copia, h.nombre);
+          n.maxFilas = h.maxFilas; n.maxColumnas = h.maxColumnas; n.oculta = h.oculta;
+          h.celdas.forEach((v, k) => n.celdas.set(k, v));
+          return n;
+        });
+        archivos.get(copia.id).padre = carpeta ? carpeta.getId() : datos.padre;
+        return archivos.get(copia.id).api;
+      },
       getBlob: () => ({ getDataAsString: () => { if (datos.contenido == null) throw new Error('Sin contenido de texto'); return datos.contenido; } }),
       setContent(texto) { datos.contenido = String(texto); return datos.api; },
       setTrashed(v) { datos.papelera = v; }
@@ -53,15 +68,22 @@ function crearDrive(opciones = {}) {
     h.api = {
       getName: () => h.nombre, getMaxRows: () => h.maxFilas, getMaxColumns: () => h.maxColumnas,
       insertColumnsAfter(_, n) { h.maxColumnas += n; },
+      insertRowsAfter(_, n) { h.maxFilas += n; },
+      getProtections: () => [],
       getLastRow: () => Math.max(0, ...[...celdas.keys()].filter(k => celdas.get(k) !== '').map(k => +k.split(',')[0])),
       getLastColumn: () => Math.max(0, ...[...celdas.keys()].filter(k => celdas.get(k) !== '').map(k => +k.split(',')[1])),
       hideSheet() { h.oculta = true; }, setFrozenRows() {}, hideColumns(c, n) { h.ocultas.push([c, n]); },
-      protect() { const p = { setDescription(d) { h.proteccion = d; return p; }, setWarningOnly() { return p; } }; return p; },
+      protect() {
+        const p = { setDescription(d) { h.proteccion = d; return p; }, setWarningOnly() { return p; }, addEditor() { return p; }, removeEditors() { return p; }, getEditors: () => [],
+          canDomainEdit: () => false, setDomainEdit() { return p; }, setUnprotectedRanges(r) { h.rangosLibres = r; return p; }, getDescription: () => h.proteccion || '' };
+        return p;
+      },
       getRange(f, c, nf = 1, nc = 1) {
         if (f + nf - 1 > h.maxFilas || c + nc - 1 > h.maxColumnas) throw new Error('Rango fuera de la cuadrícula');
         const r = {
           getValues: () => Array.from({ length: nf }, (_, i) => Array.from({ length: nc }, (_, j) => celdas.has(`${f + i},${c + j}`) ? celdas.get(`${f + i},${c + j}`) : '')),
           setValues(m) { estado.escrituras++; h.libro.escrituras++; m.forEach((fila, i) => fila.forEach((v, j) => celdas.set(`${f + i},${c + j}`, v))); return r; },
+          getFormulas: () => Array.from({ length: nf }, () => Array(nc).fill('')),
           setValue(v) { return r.setValues([[v]]); },
           setNumberFormat(x) { h.formatos.push(x); h.formatosColumna.push([c, x]); return r; }, setFontWeight() { return r; },
           setDataValidation(v) { v.columna = c; h.validaciones.push(v); return r; }
@@ -96,11 +118,14 @@ function crearDrive(opciones = {}) {
   };
   const SpreadsheetApp = {
     create: nombre => crearLibro(nombre).api,
+    flush() {},
+    ProtectionType: { SHEET: 'SHEET', RANGE: 'RANGE' },
     openById(id) { if (!libros.has(id)) throw new Error('No encontrado'); return libros.get(id).api; },
     newDataValidation: () => { const v = { lista: null, tipo: null }; const b = { requireValueInList(l) { v.lista = l; v.tipo = 'lista'; return b; }, requireDate() { v.tipo = 'fecha'; return b; }, requireNumber() { v.tipo = 'numero'; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
   };
   return {
-    DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, Session: { getEffectiveUser: () => ({ getEmail: () => 'u@example.com' }), getActiveUser: () => ({ getEmail: () => 'u@example.com' }) },
+    DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, // `estado.correo` fija la cuenta de la sesión; `estado.propietario`, el dueño de las carpetas.
+    Session: { getEffectiveUser: () => ({ getEmail: () => estado.correo }), getActiveUser: () => ({ getEmail: () => estado.correo }) },
     estado, libros, archivos, carpetas,
     // Ayudas de prueba
     carpeta: id => carpetas.get(id),

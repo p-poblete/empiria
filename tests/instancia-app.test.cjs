@@ -8,15 +8,14 @@ const { servidorConInstancia, servidorDemo, raiz, libroCiclo, libroRaiz, carpeta
 const mensaje = f => { try { f(); } catch (e) { return e.message; } return null; };
 const bd = (drive, id) => libroCiclo(drive, id);
 const hoja = (libro, nombre) => libro.hojas.find(h => h.nombre === nombre);
-const SESION = { sesion: 'demo-sesion-pruebas', comportamiento: 'correcto' };
 
 test('CA9: todo endpoint público exige la instancia como primer argumento', () => {
   const { s, id } = servidorConInstancia({ sembrar: true });
   const llamadas = {
     crearPlantillaInstancia: x => s.crearPlantillaInstancia(x, 'Ciclo 2026-II', 'Nueva', ''),
     obtenerPlantillasTarea: x => s.obtenerPlantillasTarea(x, 'Ciclo 2026-II'),
-    publicarActividadDemo: x => s.publicarActividadDemo(x, 'Ciclo 2026-II', {}, SESION),
-    cancelarActividadDemo: x => s.cancelarActividadDemo(x, 'Ciclo 2026-II', 'operacion-prueba-1'),
+    publicarTarea: x => s.publicarTarea(x, 'Ciclo 2026-II', {}),
+    cancelarTarea: x => s.cancelarTarea(x, 'Ciclo 2026-II', 'operacion-prueba-1'),
     obtenerDatosReportes: x => s.obtenerDatosReportes(x, 'Ciclo 2026-II', {}),
     obtenerConsolidadoCiclo: x => s.obtenerConsolidadoCiclo(x, 'Ciclo 2026-II'),
     obtenerParametrosSistema: x => s.obtenerParametrosSistema(x),
@@ -84,7 +83,7 @@ test('CA11: parámetros desde CFG - Parámetros de la raíz; guardar, rechazos y
 test('CA11: catálogos desde CFG - Catálogos con su forma de datos', () => {
   const { s, id, drive } = servidorConInstancia();
   const c = s.obtenerCatalogosSistema(id);
-  assert.deepEqual(Object.keys(c).sort(), ['carreras', 'categoriasDocente', 'clasesClassroom', 'dedicaciones', 'facultades', 'lineasInvestigacion', 'nivelesRenacyt', 'planesEstudio', 'tiposActividad']);
+  assert.deepEqual(Object.keys(c).sort(), ['carreras', 'categoriasDocente', 'dedicaciones', 'facultades', 'lineasInvestigacion', 'nivelesRenacyt', 'planesEstudio', 'tiposActividad']);
   assert.deepEqual(JSON.parse(JSON.stringify(c.facultades[0])), { siglas: 'FING', id: 'FAC-ING', descripcion: 'Facultad de Ingeniería' });
   assert.equal(c.planesEstudio[0].vigente, false);
   hoja(libroRaiz(drive, id), 'CFG - Catálogos').api.getRange(2, 4).setValue('{roto');
@@ -121,30 +120,17 @@ test('CA13: el consolidado se crea en Consolidados y se reutiliza por nombre, si
   assert.match(mensaje(() => s.obtenerConsolidadoCiclo(id, '2026-II; borrar')), /^INSTANCIA: ciclo desconocido/);
 });
 
-test('CA14: Registro toma BD y plantilla de la instancia; el editor exige EMPIRIA_INSTANCIA_EDITOR', () => {
-  const propiedades = new Map([['EMPIRIA_ADMINISTRADORES', JSON.stringify(['docente@example.test'])]]);
-  const servicios = {
-    Session: { getActiveUser: () => ({ getEmail: () => 'docente@example.test' }), getEffectiveUser: () => ({ getEmail: () => 'docente@example.test' }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => propiedades.get(k) || null, setProperty: (k, v) => propiedades.set(k, v) }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }), getUserLock: () => ({ waitLock() {}, releaseLock() {} }) }
-  };
-  const { s, id, drive } = servidorConInstancia({ servicios });
-  assert.equal(mensaje(() => s.configuracionRegistro_()), 'INSTANCIA: falta EMPIRIA_INSTANCIA_EDITOR');
-  assert.equal(mensaje(() => s.prepararPruebaRegistro_()), 'INSTANCIA: falta EMPIRIA_INSTANCIA_EDITOR');
-  assert.equal(mensaje(() => s.solicitarBajaRegistro_(null, 'ORI-1', 'motivo')), 'INSTANCIA: falta EMPIRIA_INSTANCIA_EDITOR');
-  ['recolectarEntregaEditorRegistro_', 'solicitarBajaEditorRegistro_', 'resolverBajaEditorRegistro_'].forEach(f => assert.equal(mensaje(() => s[f]('a', 'b', 'c')), 'INSTANCIA: falta EMPIRIA_INSTANCIA_EDITOR', f));
-  const config = s.configuracionRegistro_(id);
+test('CA14/CA22: Registro toma BD y plantilla de la instancia abierta y solo la usa el director', () => {
+  const { s, id, drive } = servidorConInstancia({ drive: { correo: 'docente@example.test' } });
+  const abierta = s.abrirInstanciaCiclo_(id, 'Ciclo 2026-II');
+  const config = s.configuracionRegistro_(abierta);
   assert.equal(config.bd, bd(drive, id).id);
   assert.equal(config.plantilla, libroCiclo(drive, id, 'Empiria_Registro').id);
   assert.equal(config.esquema.version, 4);
   assert.equal(config.ids.bd, config.bd);
-  propiedades.set('EMPIRIA_INSTANCIA_EDITOR', id);
-  assert.equal(s.configuracionRegistro_().bd, config.bd);
-  assert.match(mensaje(() => s.configuracionRegistro_('corto')), /^INSTANCIA: /);
-  // Solo administradores, aunque la instancia sea válida.
-  propiedades.set('EMPIRIA_ADMINISTRADORES', '[]');
-  assert.match(mensaje(() => s.configuracionRegistro_(id)), /ACCESO_DENEGADO/);
-  assert.ok(fs.readFileSync(path.join(raiz, 'docs/PRUEBA_REGISTRO_CLASSROOM.md'), 'utf8').includes('EMPIRIA_INSTANCIA_EDITOR'));
+  assert.match(mensaje(() => s.configuracionRegistro_({ ...abierta, rol: 'lector' })), /^PERMISO: /);
+  ['instanciaEditorRegistro_', 'prepararPruebaRegistro_', 'recolectarEntregaEditorRegistro_', 'solicitarBajaEditorRegistro_', 'resolverBajaEditorRegistro_', 'prepararPlantillaRegistro_', 'abrirInstanciaCicloActivo_'].forEach(f => assert.equal(typeof s[f], 'undefined', f));
+  assert.equal(fs.existsSync(path.join(raiz, 'src/servidor/RegistroPrueba.gs')), false);
 });
 
 test('CA19: sin Spring ni UrlFetchApp en src/', () => {
@@ -173,11 +159,11 @@ test('CA12/CA10: cliente sin ID_CARPETA_PLANTILLAS y con un único tratamiento d
 const plantillasDe = drive => drive.hija(carpetaCiclo(drive).id, 'Plantillas').id;
 const plano = x => JSON.parse(JSON.stringify(x));
 
-test('CA1: lista las hojas de Plantillas/ ordenadas, con pestañas reales, sin subcarpetas ni papelera', () => {
+test('CA1/CA16: lista las hojas de Plantillas/ ordenadas, con pestañas reales (sin R - … es no_publicable), sin subcarpetas ni papelera', () => {
   const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
   const carpeta = plantillasDe(drive);
   drive.agregarPlantilla(carpeta, { id: 'ZETA', nombre: 'zeta', hojas: ['Datos', 'Notas'], creado: '2026-03-15T23:30:00-05:00' });
-  drive.agregarPlantilla(carpeta, { id: 'ALFA', nombre: 'Alfa', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  drive.agregarPlantilla(carpeta, { id: 'ALFA', nombre: 'Alfa', hojas: ['R - Journal'], creado: '2026-03-10T12:00:00-05:00' });
   drive.agregarPlantilla(carpeta, { id: 'BORR', nombre: 'Borrada', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
   drive.archivos.get('BORR').papelera = true;
   drive.agregarPlantilla(drive.carpetaNueva('Sub', 'Sub_00000000000000000001'), { id: 'HIJA', nombre: 'Hija', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
@@ -185,8 +171,8 @@ test('CA1: lista las hojas de Plantillas/ ordenadas, con pestañas reales, sin s
   const r = plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'));
   assert.equal(r.omitidas, 0);
   assert.deepEqual(r.plantillas, [
-    { id: 'ALFA', nombre: 'Alfa', extension: '.gsheet', fechaSubida: '10/03/2026', numHojas: 1, hojas: ['Hoja1'], urlSheets: 'https://docs.google.com/spreadsheets/d/ALFA/edit', estado: 'disponible', cicloAsociado: null },
-    { id: 'ZETA', nombre: 'zeta', extension: '.gsheet', fechaSubida: '15/03/2026', numHojas: 2, hojas: ['Datos', 'Notas'], urlSheets: 'https://docs.google.com/spreadsheets/d/ZETA/edit', estado: 'disponible', cicloAsociado: null }
+    { id: 'ALFA', nombre: 'Alfa', extension: '.gsheet', fechaSubida: '10/03/2026', numHojas: 1, hojas: ['R - Journal'], urlSheets: 'https://docs.google.com/spreadsheets/d/ALFA/edit', estado: 'disponible', cicloAsociado: null },
+    { id: 'ZETA', nombre: 'zeta', extension: '.gsheet', fechaSubida: '15/03/2026', numHojas: 2, hojas: ['Datos', 'Notas'], urlSheets: 'https://docs.google.com/spreadsheets/d/ZETA/edit', estado: 'no_publicable', cicloAsociado: null }
   ]);
 });
 

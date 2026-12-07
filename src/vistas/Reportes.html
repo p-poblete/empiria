@@ -28,18 +28,19 @@
   <div class="reporte-tabs" x-show="$store.reportes.visibles" role="tablist" aria-label="Tipo de reporte">
     <button type="button" id="tab-reporte-investigador" role="tab" aria-controls="reporte-investigador" :aria-selected="$store.reportes.reporteActual === 'investigador'" :tabindex="$store.reportes.reporteActual === 'investigador' ? 0 : -1" @click="$store.reportes.cambiarReporte('investigador')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-user" aria-hidden="true"></i> Por investigador</button>
     <button type="button" id="tab-reporte-carrera" role="tab" aria-controls="reporte-carrera" :aria-selected="$store.reportes.reporteActual === 'carrera'" :tabindex="$store.reportes.reporteActual === 'carrera' ? 0 : -1" @click="$store.reportes.cambiarReporte('carrera')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Por carrera y línea de investigación</button>
+    <button type="button" id="tab-reporte-comparativo" role="tab" aria-controls="reporte-comparativo" :aria-selected="$store.reportes.reporteActual === 'comparativo'" :tabindex="$store.reportes.reporteActual === 'comparativo' ? 0 : -1" @click="$store.reportes.cambiarReporte('comparativo')" @keydown="navegarTabsReportes($event)"><i class="fa-solid fa-table-cells" aria-hidden="true"></i> Comparativo entre ciclos</button>
   </div>
   <p id="aviso-reportes-cerrado" class="hidden aviso-ciclo-cerrado rounded-xl px-4 py-3 text-sm font-medium" role="status">El ciclo seleccionado está cerrado. Los datos históricos se presentan en modo de solo consulta: puede filtrarlos y exportarlos, sin modificarlos.</p>
   <p id="estado-reportes" x-show="$store.reportes.mensaje" :class="{ 'reporte-alerta': !!$store.reportes.error }" class="reporte-nota" role="status" aria-live="polite"><i x-show="$store.reportes.cargando" class="fa-solid fa-spinner spinner" aria-hidden="true"></i> <span x-text="$store.reportes.mensaje"></span></p>
   <button id="reintentar-reportes" x-show="$store.reportes.error" :disabled="$store.reportes.cargando" type="button" class="filtro-pill px-4 py-2" @click="$store.reportes.cargar(true)">Reintentar carga</button>
   <?!= include('vistas/partes/ReporteInvestigador'); ?>
   <?!= include('vistas/partes/ReporteCarrera'); ?>
+  <?!= include('vistas/partes/ReporteComparativo'); ?>
 </div>
 <!-- FIN: view-reportes -->
       </div>
     </main>
   </div>
-  <?!= include('vistas/partes/CondicionesPrueba'); ?>
   <?!= include('comun/Base'); ?>
   <?!= include('scripts/partes/Sistema'); ?>
   <?!= include('scripts/Reportes'); ?>

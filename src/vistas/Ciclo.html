@@ -12,22 +12,66 @@
     <main tabindex="-1" id="contenido-principal" class="flex-1 flex flex-col overflow-y-auto">
       <?!= include('comun/Cabecera'); ?>
       <div class="contenido-modulos p-8 flex-1 flex flex-col max-w-6xl mx-auto w-full">
-        <!-- VISTA CICLO -->
-        
+        <!-- VISTA CICLO (CA7-CA9) -->
 <!-- INICIO: view-ciclo -->
-        <div id="view-ciclo" class="view-panel fade-in">
-          <div class="glass-card rounded-2xl p-8">
-            <h2 class="text-lg font-bold text-slate-900 mb-2">Gestión de Ciclos (Borrador)</h2>
-            <p class="text-sm text-slate-600">Administración de ciclos activos, cerrados y creación de nuevos ciclos de investigación.</p>
+        <div id="view-ciclo" class="view-panel fade-in" x-data x-init="$store.cicloVista.cargar()">
+          <div class="glass-card rounded-2xl p-6 mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Ciclos de la instancia</h2>
+            <p class="text-sm text-slate-600">El ciclo activo recibe las tareas y los registros. Al cerrarlo queda solo para consulta.</p>
           </div>
+          <p id="ciclo-error" role="alert" class="text-sm text-red-700 mb-4" x-show="$store.cicloVista.error" x-text="$store.cicloVista.error"></p>
+          <p id="ciclo-cargando" role="status" class="text-sm text-slate-500 mb-4" x-show="$store.cicloVista.cargando">Cargando ciclos…</p>
+          <ul id="lista-ciclos" class="space-y-3" aria-label="Ciclos">
+            <template x-for="c in $store.cicloVista.ciclos" :key="c.id">
+              <li class="glass-card rounded-2xl p-5 border flex flex-wrap items-center justify-between gap-3" :class="c.estado === 'ACTIVO' ? 'border-blue-500' : 'border-slate-200'" :data-ciclo="c.id">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900"><span x-text="c.nombre"></span>
+                    <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full border" :class="c.estado === 'ACTIVO' ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-700' : 'bg-slate-100 border-slate-300 text-slate-600'" x-text="c.estado"></span></h3>
+                  <p class="text-xs text-slate-500 mt-1"><span x-text="c.fechaInicio || '—'"></span> a <span x-text="c.fechaFin || '—'"></span><template x-if="c.fechaCierre"><span> · Cerrado el <span class="whitespace-nowrap" x-text="c.fechaCierre.slice(0, 10)"></span></span></template></p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <a x-show="c.urlCarpeta" :href="c.urlCarpeta" target="_blank" rel="noopener noreferrer" class="filtro-pill inline-flex items-center whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium border border-slate-200">Abrir carpeta</a>
+                  <button type="button" x-show="c.estado === 'ACTIVO'" class="boton-primario px-4 py-2 text-xs" @click="$store.cicloVista.pedirCierre(c.id)">Cerrar y abrir el siguiente</button>
+                </div>
+              </li>
+            </template>
+          </ul>
+          <p id="ciclos-vacio" class="text-sm text-slate-500" x-show="!$store.cicloVista.cargando && !$store.cicloVista.ciclos.length && !$store.cicloVista.error">No hay ciclos registrados.</p>
         </div>
-        
+
+        <!-- CA8/CA9: confirmación de cierre y formulario del ciclo nuevo. -->
+        <dialog id="dialogo-cerrar-ciclo" class="dialogo-app" aria-labelledby="titulo-cerrar-ciclo" aria-describedby="aviso-cerrar-ciclo" x-data @close="$store.cicloVista.alCerrarDialogo()">
+          <form method="dialog" id="form-cerrar-ciclo" @submit.prevent="$store.cicloVista.confirmar()" novalidate>
+            <h2 id="titulo-cerrar-ciclo">Cerrar el ciclo <span x-text="$store.cicloVista.actual"></span></h2>
+            <p id="aviso-cerrar-ciclo"><strong>El cierre corta la recolección.</strong> Después de cerrarlo ya no podrás recolectar entregas de sus tareas. Se cancelarán las operaciones sin publicar; Classroom y los archivos no cambian. Recolecta antes las entregas pendientes.</p>
+            <div id="cierre-tareas" x-show="$store.cicloVista.tareas.length">
+              <p>Tareas publicadas de este ciclo:</p>
+              <ul class="list-disc pl-5 text-sm">
+                <template x-for="t in $store.cicloVista.tareas" :key="t.idTarea">
+                  <li><span x-text="t.titulo"></span> <span class="text-slate-500" x-text="t.entregasSinRecolectar == null ? '(entregas sin recolectar: sin consultar)' : '(' + t.entregasSinRecolectar + ' sin recolectar)'"></span></li>
+                </template>
+              </ul>
+            </div>
+            <label for="ciclo-nuevo-id">ID del ciclo nuevo (AAAA-I o AAAA-II)</label>
+            <input id="ciclo-nuevo-id" class="glass-input w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" placeholder="2027-I" autocomplete="off" x-model="$store.cicloVista.nuevo.id">
+            <label for="ciclo-nuevo-inicio">Fecha de inicio</label>
+            <input id="ciclo-nuevo-inicio" type="date" class="glass-input w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" x-model="$store.cicloVista.nuevo.fechaInicio">
+            <label for="ciclo-nuevo-fin">Fecha de fin</label>
+            <input id="ciclo-nuevo-fin" type="date" class="glass-input w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" x-model="$store.cicloVista.nuevo.fechaFin">
+            <p id="cierre-error" role="alert" class="text-red-700" x-show="$store.cicloVista.errorCierre" x-text="$store.cicloVista.errorCierre"></p>
+            <div class="acciones-dialogo mt-4">
+              <button type="button" id="cierre-cancelar" class="filtro-pill" :disabled="$store.cicloVista.enCurso" @click="$el.closest('dialog').close()">Cancelar</button>
+              <button type="submit" id="cierre-confirmar" class="boton-primario" :disabled="$store.cicloVista.enCurso" x-text="$store.cicloVista.enCurso ? 'Cerrando…' : 'Cerrar y abrir'"></button>
+            </div>
+          </form>
+        </dialog>
 <!-- FIN: view-ciclo -->
       </div>
     </main>
   </div>
 
   <?!= include('comun/Base'); ?>
+  <?!= include('scripts/Ciclo'); ?>
 
 </body>
 </html>

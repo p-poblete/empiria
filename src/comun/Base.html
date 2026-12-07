@@ -1,14 +1,14 @@
 <!-- Base común de todas las páginas: datos de doGet, servidor, avisos, tema, barra y ciclo. -->
 <!-- CA10: aviso de instancia no disponible o de solo lectura. -->
-<dialog id="aviso-instancia" class="demo-dialogo" aria-labelledby="aviso-instancia-titulo">
+<dialog id="aviso-instancia" class="dialogo-app" aria-labelledby="aviso-instancia-titulo">
   <h2 id="aviso-instancia-titulo">Instancia de Empiria</h2><p id="aviso-instancia-mensaje" role="status"></p>
-  <div class="demo-acciones"><button type="button" class="filtro-pill" onclick="this.closest('dialog').close()">Cerrar</button><a id="aviso-instancia-enlace" class="boton-primario" target="_top" href="#">Ir a Configuración</a></div>
+  <div class="acciones-dialogo"><button type="button" class="filtro-pill" onclick="this.closest('dialog').close()">Cerrar</button><a id="aviso-instancia-enlace" class="boton-primario" target="_top" href="#">Ir a Configuración</a></div>
 </dialog>
 
 <!-- Aviso genérico con una acción opcional en el botón principal (avisar). -->
-<dialog id="aviso-sistema" class="demo-dialogo" aria-labelledby="aviso-sistema-titulo">
+<dialog id="aviso-sistema" class="dialogo-app" aria-labelledby="aviso-sistema-titulo">
   <h2 id="aviso-sistema-titulo">Aviso del sistema</h2><p id="aviso-sistema-mensaje" role="status"></p>
-  <div class="demo-acciones"><button type="button" class="filtro-pill" onclick="cerrarAvisoSistema()">Volver</button><button type="button" class="boton-primario" id="aviso-sistema-continuar" onclick="continuarAvisoSistema()">Aceptar</button></div>
+  <div class="acciones-dialogo"><button type="button" class="filtro-pill" onclick="cerrarAvisoSistema()">Volver</button><button type="button" class="boton-primario" id="aviso-sistema-continuar" onclick="continuarAvisoSistema()">Aceptar</button></div>
 </dialog>
 
 <script>
@@ -71,7 +71,7 @@
     var dialogo = document.getElementById('aviso-instancia');
     var texto = String(error && error.message || error || '');
     var tipo = (texto.match(/^(?:\w+: )?(INSTANCIA|PERMISO):/) || [])[1];
-    if (!datosServidor.instancia || !dialogo || !tipo) return;
+    if (!datosServidor.instancia || !dialogo || !tipo || /PERMISO: no eres profesor/.test(texto)) return;
     var enlace = document.getElementById('aviso-instancia-enlace');
     document.getElementById('aviso-instancia-mensaje').textContent = tipo === 'PERMISO'
       ? 'Tu acceso a esta instancia es de solo lectura.'

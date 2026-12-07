@@ -1,0 +1,38 @@
+<!-- Script de la página Ciclo (CA7-CA9): lista de SYS - Ciclos y cierre con apertura del siguiente. -->
+<script>
+  document.addEventListener('alpine:init', function() {
+    Alpine.store('cicloVista', {
+      ciclos: [], cargando: true, error: '',
+      actual: '', tareas: [], nuevo: { id: '', fechaInicio: '', fechaFin: '' }, errorCierre: '', enCurso: false,
+      cargar: function() {
+        var s = this;
+        s.cargando = true;
+        return llamarServidor('obtenerCiclosInstancia').then(function(c) { s.ciclos = c; s.error = ''; })
+          .catch(function(e) { s.error = textoError(e); }).then(function() { s.cargando = false; });
+      },
+      // Abre la confirmación tras consultar las entregas sin recolectar (CA8).
+      pedirCierre: function(id) {
+        var s = this;
+        s.errorCierre = '';
+        return llamarServidor('obtenerAvisoCierreCiclo', [id]).then(function(aviso) {
+          s.actual = aviso.ciclo; s.tareas = aviso.tareas; s.nuevo = { id: '', fechaInicio: '', fechaFin: '' };
+          document.getElementById('dialogo-cerrar-ciclo').showModal();
+        }).catch(function(e) { s.error = textoError(e); });
+      },
+      confirmar: function() {
+        var s = this;
+        if (s.enCurso) return Promise.resolve();
+        s.enCurso = true; s.errorCierre = '';
+        return llamarServidor('cerrarYAbrirCiclo', [s.actual, JSON.parse(JSON.stringify(s.nuevo))]).then(function() {
+          document.getElementById('dialogo-cerrar-ciclo').close();
+          window.location.assign(urlVista('ciclo', ''));
+        }).catch(function(e) { s.errorCierre = textoError(e); s.enCurso = false; });
+      },
+      alCerrarDialogo: function() { this.errorCierre = ''; this.enCurso = false; }
+    });
+  });
+  // Mensaje legible del error del servidor, sin el prefijo de «Error:» ni de la categoría.
+  function textoError(e) {
+    return String(e && e.message || e || '').replace(/^(?:Error: )?[A-Z]{6,}: ?/, '');
+  }
+</script>

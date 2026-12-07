@@ -1,0 +1,49 @@
+<!-- Script de la página Clases (CA11-CA14): clases vinculadas del ciclo, vincular desde Classroom y estudiantes en vivo. -->
+<script>
+  document.addEventListener('alpine:init', function() {
+    Alpine.store('clasesVista', {
+      clases: [], cursos: null, cargando: true, cargandoCursos: false, error: '', ocupado: false,
+      abierta: '', estudiantes: [], cargandoEstudiantes: false, errorEstudiantes: '', solicitudEstudiantes: 0,
+      cargar: function() {
+        var s = this;
+        s.cargando = true;
+        return llamarServidorCiclo('obtenerClasesCiclo', []).then(function(c) { s.clases = c; s.error = ''; })
+          .catch(function(e) { s.error = textoError(e); }).then(function() { s.cargando = false; });
+      },
+      cargarCursos: function() {
+        var s = this;
+        s.cargandoCursos = true; s.error = '';
+        return llamarServidorCiclo('obtenerCursosClassroom', []).then(function(c) { s.cursos = c; })
+          .catch(function(e) { s.error = textoError(e); }).then(function() { s.cargandoCursos = false; });
+      },
+      // Vincula, recarga las clases y marca el curso como vinculado sin volver a pedirlo a Classroom.
+      vincular: function(id) { return this.operar('vincularClase', id, function(s) { s.cursos.forEach(function(c) { if (c.id === id) c.vinculada = true; }); }); },
+      desvincular: function(id) {
+        return this.operar('desvincularClase', id, function(s) {
+          if (s.abierta === id) s.abierta = '';
+          if (s.cursos) s.cursos.forEach(function(c) { if (c.id === id) c.vinculada = false; });
+        });
+      },
+      operar: function(endpoint, id, alExito) {
+        var s = this;
+        if (s.ocupado) return Promise.resolve();
+        s.ocupado = true; s.error = '';
+        return llamarServidorCiclo(endpoint, [id]).then(function() { alExito(s); return s.cargar(); })
+          .catch(function(e) { s.error = textoError(e); }).then(function() { s.ocupado = false; });
+      },
+      alternarEstudiantes: function(id) {
+        var s = this;
+        if (s.abierta === id) { s.abierta = ''; return Promise.resolve(); }
+        var solicitud = ++s.solicitudEstudiantes;
+        s.abierta = id; s.estudiantes = []; s.errorEstudiantes = ''; s.cargandoEstudiantes = true;
+        return llamarServidorCiclo('obtenerEstudiantesClase', [id]).then(function(e) { if (solicitud === s.solicitudEstudiantes) s.estudiantes = e; })
+          .catch(function(e) { if (solicitud === s.solicitudEstudiantes) s.errorEstudiantes = textoError(e); })
+          .then(function() { if (solicitud === s.solicitudEstudiantes) s.cargandoEstudiantes = false; });
+      }
+    });
+  });
+  // Mensaje legible del error del servidor, sin el prefijo de «Error:» ni de la categoría.
+  function textoError(e) {
+    return String(e && e.message || e || '').replace(/^(?:Error: )?[A-Z]{6,}: ?/, '');
+  }
+</script>

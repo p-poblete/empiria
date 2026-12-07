@@ -19,7 +19,10 @@ function doGet(e) {
       faltantes: validacion.faltantes || [], invalidos: validacion.invalidos || [], errores: validacion.errores || [], avisos: validacion.avisos || [],
       url: validacion.estado === 'ok' ? ScriptApp.getService().getUrl() + '?instancia=' + id : '' } });
   }
-  recordarInstancia_(id, validacion);
+  var recordada = recordarInstancia_(id, validacion);
+  // CA3: sin rol (o sin correo) solo se muestra la página de acceso denegado, con el nombre de la instancia.
+  var correo = correoSesion_();
+  if (!rolUsuario_(recordada, correo)) return servirPagina_('vistas/AccesoDenegado', 'Acceso denegado · Empiria', { instancia: { nombre: validacion.nombre }, usuario: { correo: correo, rol: null } });
   var datos = datosPagina_(id, validacion, parametros.vista, parametros.ciclo, ScriptApp.getService().getUrl());
   var vista = VISTAS_[datos.vista];
   return servirPagina_('vistas/' + vista.archivo, vista.titulo + ' · Empiria', datos);
@@ -37,7 +40,9 @@ function servirPagina_(archivo, titulo, datos) {
 
 // Datos de una página con instancia válida. Vista desconocida: inicio; ciclo fuera de la lista: el vigente.
 function datosPagina_(id, validacion, vista, ciclo, urlApp) {
+  var abierta = abrirInstancia_(id);
   vista = typeof vista === 'string' && Object.prototype.hasOwnProperty.call(VISTAS_, vista) ? vista : 'inicio';
+  if (abierta.rol !== 'director' && vista !== 'inicio' && vista !== 'reportes') vista = 'inicio';
   var configuracionInicial = cargarConfiguracionInicial_(id);
   var ciclos = ciclosPagina_(id, validacion);
   var conocido = ciclos.lista.some(function(c) { return c.nombre === ciclo; });
@@ -45,7 +50,7 @@ function datosPagina_(id, validacion, vista, ciclo, urlApp) {
     vista: vista,
     ciclo: conocido ? ciclo : ciclos.vigente,
     ciclos: ciclos,
-    usuario: { correo: String(Session.getActiveUser().getEmail() || '') },
+    usuario: { correo: abierta.correo, rol: abierta.rol },
     urlApp: urlApp,
     instancia: { id: id, nombre: validacion.nombre, editable: validacion.editable, urlPlantillas: 'https://drive.google.com/drive/folders/' + validacion.cicloActivo.ids.plantillas },
     configuracionInicial: configuracionInicial

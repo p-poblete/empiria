@@ -1,6 +1,6 @@
 // Baja lógica y auditada: nunca borra filas de BD ni de la copia.
-function solicitarBajaRegistro_(instancia, idOrigen, motivo) {
-  var config = configuracionRegistro_(instancia);
+function solicitarBajaRegistro_(abierta, idOrigen, motivo) {
+  var config = configuracionRegistro_(abierta);
   if (!String(motivo || '').trim() || String(motivo).length > 1000) errorRegistro_('MOTIVO_BAJA_INVALIDO');
   var bloqueo = LockService.getScriptLock();
   bloqueo.waitLock(30000);
@@ -18,8 +18,8 @@ function solicitarBajaRegistro_(instancia, idOrigen, motivo) {
   }
 }
 
-function resolverBajaRegistro_(instancia, idSolicitud, aprobar, motivo) {
-  var config = configuracionRegistro_(instancia);
+function resolverBajaRegistro_(abierta, idSolicitud, aprobar, motivo) {
+  var config = configuracionRegistro_(abierta);
   if (typeof aprobar !== 'boolean' || !String(motivo || '').trim() || String(motivo).length > 1000) errorRegistro_('RESOLUCION_INVALIDA');
   var bloqueo = LockService.getScriptLock();
   bloqueo.waitLock(30000);

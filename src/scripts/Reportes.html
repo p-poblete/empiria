@@ -6,6 +6,8 @@
       // Pestaña activa y visibilidad de los paneles (ocultos sin datos cargados).
       reporteActual: 'investigador', visibles: false,
       filtros: {}, opciones: {}, sinOpciones: {}, busquedas: {}, tablas: {},
+      // CA27: comparativo entre ciclos, que se carga al abrir su pestaña.
+      comparativo: { cargando: false, error: '', vista: null },
       init: function() {
         var reporte = this;
         document.querySelectorAll('#view-reportes select[data-opciones]').forEach(function(select) {
@@ -20,7 +22,23 @@
         });
       },
       cambiarReporte: function(nombre) {
-        if (['investigador', 'carrera'].indexOf(nombre) !== -1) this.reporteActual = nombre;
+        if (['investigador', 'carrera', 'comparativo'].indexOf(nombre) === -1) return;
+        this.reporteActual = nombre;
+        if (nombre === 'comparativo') this.cargarComparativo();
+      },
+      cargarComparativo: async function(forzar) {
+        var c = this.comparativo;
+        if (c.cargando || c.vista && !forzar) return;
+        c.cargando = true;
+        c.error = '';
+        try {
+          var respuesta = await llamarServidor('obtenerComparativoCiclos', []);
+          if (!respuesta || !Array.isArray(respuesta.tablas) || !Array.isArray(respuesta.ciclos)) throw new Error('ESTRUCTURA: respuesta del comparativo inválida.');
+          c.vista = armarComparativoCiclos(respuesta);
+        } catch (error) {
+          c.vista = null;
+          c.error = 'No se pudo cargar el comparativo entre ciclos. ' + String(error && error.message || error).replace(/^[A-Z]+: /, '');
+        } finally { c.cargando = false; }
       },
       get investigadores() { return this.datos ? this.datos.investigadores : []; },
       get mensaje() {
@@ -38,14 +56,13 @@
         this.sinOpciones[id] = opciones.length === 0;
       },
       cargar: async function(forzar) {
-        var condicion = condicionRepositorioReportes();
-        if (this.cargando || this.datos && !forzar && !condicion) return;
+        if (this.cargando || this.datos && !forzar) return;
         var solicitud = ++this.solicitud;
         this.cargando = true;
         this.error = '';
         establecerPanelesReportes(false);
         try {
-          var respuesta = await llamarServidorCiclo('obtenerDatosReportes', [{ condicion: condicion }]);
+          var respuesta = await llamarServidorCiclo('obtenerDatosReportes', []);
           if (solicitud !== this.solicitud) return;
           if (!respuesta || !Array.isArray(respuesta.investigadores)) throw new Error('ESTRUCTURA: respuesta de reportes inválida.');
           // Catálogos de la instancia para los filtros; si fallan, se usan los datos.
@@ -76,10 +93,28 @@
   function navegarTabsReportes(event) {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(event.key) === -1) return;
     event.preventDefault();
-    var destino = event.key === 'Home' ? 'investigador' : event.key === 'End' ? 'carrera' :
-      Alpine.store('reportes').reporteActual === 'investigador' ? 'carrera' : 'investigador';
+    var orden = ['investigador', 'carrera', 'comparativo'];
+    var actual = orden.indexOf(Alpine.store('reportes').reporteActual);
+    var destino = event.key === 'Home' ? orden[0] : event.key === 'End' ? orden[2] :
+      orden[(actual + (event.key === 'ArrowRight' ? 1 : orden.length - 1)) % orden.length];
     cambiarSubmoduloReportes(destino);
     document.getElementById('tab-reporte-' + destino).focus();
+  }
+
+  // CA27: tabla de ciclos × tablas con totales; una celda sin dato (null) se muestra como «—», nunca 0.
+  function armarComparativoCiclos(datos) {
+    function suma(lista) {
+      var validos = lista.filter(function(n) { return n !== null && n !== undefined; });
+      return validos.length ? validos.reduce(function(a, b) { return a + b; }, 0) : null;
+    }
+    function texto(n) { return n === null || n === undefined ? '—' : String(n); }
+    var columnas = datos.tablas.map(function(t) { return t.replace(/^DB - /, ''); }).concat(['Investigadores']);
+    var filas = datos.ciclos.map(function(c) {
+      var valores = datos.tablas.map(function(t) { return c.error ? null : c.filas[t]; }).concat([c.error ? null : c.investigadores]);
+      return { id: c.id, estado: c.estado, error: c.error, valores: valores, celdas: valores.map(texto), total: texto(suma(valores.slice(0, -1))) };
+    });
+    var pie = columnas.map(function(_, i) { return suma(filas.map(function(f) { return f.valores[i]; })); });
+    return { columnas: columnas, filas: filas, pie: pie.map(texto), total: texto(suma(pie.slice(0, -1))) };
   }
 
   // Visibilidad de los paneles de reportes: se ocultan cuando no hay datos
@@ -448,8 +483,6 @@
   // INICIO: Preparación de la descarga por carrera
 
   function abrirDescargaCarrera() {
-    // FA-008 de CU-005: operación protegida; bloqueo por sesión inválida o expirada.
-    if (!probarOperacionProtegida()) return;
     textoReporte('carrera-descarga-estado', 'Selecciona las secciones que deseas descargar.');
     prepararElementosDescarga('carrera');
     document.getElementById('carrera-dialogo-descarga').showModal();
@@ -1507,8 +1540,6 @@
   // INICIO: Preparación de la descarga por investigador
 
   function abrirDescargaInvestigador() {
-    // FA-008 de CU-005: operación protegida; bloqueo por sesión inválida o expirada.
-    if (!probarOperacionProtegida()) return;
     if (!valorReporte('select-investigador')) {
       alert('Selecciona un investigador para descargar su reporte.');
       return;
@@ -1816,14 +1847,13 @@
   var CONSOLIDADOS_CICLO = {};
   async function abrirGoogleSheetsReporte() {
     var reporte = Alpine.store('reportes');
-    if (reporte.abriendoConsolidado || !probarOperacionProtegida()) return;
+    if (reporte.abriendoConsolidado) return;
     var ciclo = cicloReporte();
     var ventana = window.open('', '_blank');
     if (!ventana) { alert('Permita las ventanas emergentes para abrir el consolidado.'); return; }
     ventana.opener = null;
     reporte.abriendoConsolidado = true;
     try {
-      if (condicionConsolidadoError()) throw new Error('Condición de error de permisos, cuota o conexión.');
       var url = await llamarServidorCiclo('obtenerConsolidadoCiclo', []);
       if (!urlReporte(url)) throw new Error('El servidor no devolvió una URL válida.');
       CONSOLIDADOS_CICLO[ciclo] = url;

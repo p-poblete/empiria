@@ -15,16 +15,59 @@
         <!-- VISTA CLASES -->
         
 <!-- INICIO: view-clases -->
-        <div id="view-clases" class="view-panel fade-in">
-          <div class="glass-card rounded-2xl p-8">
-            <div class="flex items-center space-x-3 mb-3">
-              <div class="w-12 h-12 bg-sky-400/20 border border-sky-300/40 rounded-xl flex items-center justify-center text-blue-700 text-xl">
-                <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
-              </div>
-              <h2 class="text-lg font-bold text-slate-900">Gestión de Clases (Borrador)</h2>
+        <div id="view-clases" class="view-panel fade-in" x-data x-init="$store.clasesVista.cargar()">
+          <div class="glass-card rounded-2xl p-6 mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 mb-1">Clases de Classroom</h2>
+              <p class="text-sm text-slate-600">Las clases vinculadas reciben las tareas del ciclo. Los estudiantes se leen en vivo de Classroom.</p>
             </div>
-            <p class="text-sm text-slate-600">Administración de las clases de investigación y su vinculación con Google Classroom por ciclo académico.</p>
+            <button type="button" id="btn-cargar-cursos" class="boton-primario px-4 py-2 text-xs" :disabled="$store.clasesVista.cargandoCursos" @click="$store.clasesVista.cargarCursos()" x-text="$store.clasesVista.cargandoCursos ? 'Cargando cursos…' : 'Vincular una clase de Classroom'"></button>
           </div>
+          <p id="clases-error" role="alert" class="text-sm text-red-700 mb-4" x-show="$store.clasesVista.error" x-text="$store.clasesVista.error"></p>
+          <p id="clases-cargando" role="status" class="text-sm text-slate-500 mb-4" x-show="$store.clasesVista.cargando">Cargando clases…</p>
+
+          <section id="cursos-classroom" class="glass-card rounded-2xl p-5 mb-6" x-show="$store.clasesVista.cursos !== null" aria-label="Cursos de Classroom">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Tus cursos activos en Classroom</h3>
+            <p id="cursos-vacio" class="text-sm text-slate-500" x-show="$store.clasesVista.cursos && !$store.clasesVista.cursos.length">No eres profesor de ningún curso activo en Classroom.</p>
+            <ul class="space-y-2">
+              <template x-for="c in $store.clasesVista.cursos || []" :key="c.id">
+                <li class="flex flex-wrap items-center justify-between gap-3" :data-curso="c.id">
+                  <span class="text-sm text-slate-800"><span x-text="c.nombre"></span><span class="text-slate-500" x-show="c.seccion" x-text="' · ' + c.seccion"></span></span>
+                  <span class="text-xs font-semibold text-emerald-700" x-show="c.vinculada">Vinculada</span>
+                  <button type="button" class="boton-primario px-4 py-1.5 text-xs" x-show="!c.vinculada" :disabled="$store.clasesVista.ocupado" @click="$store.clasesVista.vincular(c.id)">Vincular</button>
+                </li>
+              </template>
+            </ul>
+          </section>
+
+          <ul id="lista-clases" class="space-y-3" aria-label="Clases vinculadas">
+            <template x-for="c in $store.clasesVista.clases" :key="c.id">
+              <li class="glass-card rounded-2xl p-5 border border-slate-200" :data-clase="c.id">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900" x-text="c.nombre"></h3>
+                    <p class="text-xs text-slate-500 mt-1"><span x-text="c.seccion || 'Sin sección'"></span></p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <a x-show="c.enlace" :href="c.enlace" target="_blank" rel="noopener noreferrer" class="filtro-pill inline-flex items-center whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium border border-slate-300">Abrir en Classroom</a>
+                    <button type="button" class="filtro-pill px-4 py-1.5 text-xs" data-accion="estudiantes" :aria-expanded="$store.clasesVista.abierta === c.id" :aria-controls="'estudiantes-' + c.id" @click="$store.clasesVista.alternarEstudiantes(c.id)">Estudiantes</button>
+                    <button type="button" class="filtro-pill px-4 py-1.5 text-xs" data-accion="desvincular" :disabled="$store.clasesVista.ocupado" @click="$store.clasesVista.desvincular(c.id)">Desvincular</button>
+                  </div>
+                </div>
+                <div :id="'estudiantes-' + c.id" class="mt-3" x-show="$store.clasesVista.abierta === c.id">
+                  <p class="text-sm text-slate-500" role="status" x-show="$store.clasesVista.cargandoEstudiantes">Cargando estudiantes…</p>
+                  <p class="text-sm text-red-700" role="alert" x-show="$store.clasesVista.errorEstudiantes" x-text="$store.clasesVista.errorEstudiantes"></p>
+                  <p class="text-sm text-slate-500" x-show="!$store.clasesVista.cargandoEstudiantes && !$store.clasesVista.errorEstudiantes && !$store.clasesVista.estudiantes.length">Esta clase no tiene estudiantes.</p>
+                  <ul class="text-sm text-slate-800 list-disc pl-5">
+                    <template x-for="e in $store.clasesVista.estudiantes" :key="e.userId">
+                      <li class="break-words"><span x-text="e.nombre"></span> <span class="text-slate-500 break-all" x-text="e.correo"></span></li>
+                    </template>
+                  </ul>
+                </div>
+              </li>
+            </template>
+          </ul>
+          <p id="clases-vacio" class="text-sm text-slate-500" x-show="!$store.clasesVista.cargando && !$store.clasesVista.clases.length && !$store.clasesVista.error">No hay clases vinculadas a este ciclo.</p>
         </div>
         
 <!-- FIN: view-clases -->
@@ -33,6 +76,7 @@
   </div>
 
   <?!= include('comun/Base'); ?>
+  <?!= include('scripts/Clases'); ?>
 
 </body>
 </html>

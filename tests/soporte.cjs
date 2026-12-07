@@ -3,6 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
 const { crearDrive } = require('./dobles-drive.cjs');
+const { crearClassroom, curso, estudiante } = require('./dobles-classroom.cjs');
 const raiz = path.resolve(__dirname, '..');
 const AHORA = '2026-11-05T15:00:00-05:00';
 
@@ -36,20 +37,23 @@ const URL_APP_PRUEBA = 'https://script.google.com/macros/s/PRUEBA/exec';
 function servidorConInstancia(opciones = {}) {
   const drive = crearDrive(opciones.drive);
   drive.carpetaNueva('Empiria · Prueba', ID_INSTANCIA_PRUEBA);
+  // Classroom doblado: una clase vinculada en el ciclo activo (DEMO-CLS-2026-II) y otros cursos de la cuenta.
+  const classroom = crearClassroom({
+    cursos: [curso('DEMO-CLS-2026-II', 'Investigadores 2026-II', 'Sección A'), curso('CLS-B', 'Seminario B'), curso('CLS-C', 'Taller C', 'Noche'), curso('CLS-AJENA', 'Curso ajeno')],
+    profesores: { 'DEMO-CLS-2026-II': true, 'CLS-B': true, 'CLS-C': true },
+    estudiantes: { 'DEMO-CLS-2026-II': [estudiante('u1', 'Mariana Quispe', 'mariana@example.com'), estudiante('u2', 'Jorge Ríos', 'jorge@example.com'), estudiante('u3', 'Valeria Soto', 'valeria@example.com')] },
+    ...(opciones.classroom || {})
+  });
   const s = servidorDemo({ ...opciones, servicios: {
+    Classroom: classroom.Classroom,
     DriveApp: drive.DriveApp, SpreadsheetApp: drive.SpreadsheetApp, MimeType: drive.MimeType, Session: drive.Session,
     ScriptApp: { getService: () => ({ getUrl: () => URL_APP_PRUEBA }) },
     ...(opciones.servicios || {})
   } });
   s.repararInstancia(ID_INSTANCIA_PRUEBA);
-  // Fixtures de la raíz: un parámetro editable, una clase de Classroom por ciclo y dos ciclos
+  // Fixtures de la raíz: un parámetro editable y dos ciclos
   // CERRADO anteriores (con carpeta propia). Después, el ciclo activo 2026-II.
   agregarFilasRaiz(drive, 'CFG - Parámetros', [{ 'Código': 'NOMBRE_INSTITUCION', Valor: 'Universidad de prueba', Tipo: 'TEXTO', Grupo: 'Institución', 'Caso de uso': 'CU-005', 'Descripción': 'Nombre de la institución en los reportes.', Editable: 'Sí' }]);
-  agregarFilasRaiz(drive, 'CFG - Catálogos', [
-    ['DEMO-CLS-2026-II', 'Investigadores 2026-II', { ciclo: '2026-II', estudiantes: ['Mariana Quispe', 'Jorge Ríos', 'Valeria Soto'] }],
-    ['DEMO-CLS-2026-I', 'Investigadores 2026-I', { ciclo: '2026-I', estudiantes: ['Ana Torres', 'Renzo Paredes'] }],
-    ['DEMO-CLS-2025-II', 'Investigadores 2025-II', { ciclo: '2025-II', estudiantes: ['Ana Torres', 'Renzo Paredes'] }]
-  ].map(([id, descripcion, extra]) => ({ 'Catálogo': 'clasesClassroom', ID: id, 'Descripción': descripcion, 'Extra (JSON)': JSON.stringify(extra) })));
   // Los ciclos anteriores se abren con sus carpetas y se cierran a mano (cerrar ciclos es de la fase 4).
   [['2025-II', '2025-08-18', '2025-12-31'], ['2026-I', '2026-03-16', '2026-06-30']].forEach(([id, inicio, fin]) => {
     s.abrirCiclo(ID_INSTANCIA_PRUEBA, { id, fechaInicio: inicio, fechaFin: fin });
@@ -60,18 +64,19 @@ function servidorConInstancia(opciones = {}) {
     s.olvidarInstancia_(ID_INSTANCIA_PRUEBA);
   });
   s.abrirCiclo(ID_INSTANCIA_PRUEBA, { id: '2026-II', fechaInicio: '2026-08-17', fechaFin: '2026-12-31' });
+  agregarFilas(drive, 'SYS - Clases', [{ 'ID clase Classroom': 'DEMO-CLS-2026-II', Nombre: 'Investigadores 2026-II', 'Sección': 'Sección A', Enlace: 'https://classroom.google.com/c/DEMO-CLS-2026-II', Estado: 'Vinculada', 'Fecha vínculo': '2026-08-17T12:00:00.000Z' }]);
   // Plantillas heredadas de las pruebas (§7 de la spec): IDs y nombres fijos en Plantillas/ del ciclo.
   if (!opciones.sinPlantillas) {
     const carpeta = carpetaCiclo(drive).id;
     const plantillasCiclo = drive.hija(carpeta, 'Plantillas').id;
-    drive.agregarPlantilla(plantillasCiclo, { id: 'P1', nombre: 'Plantilla_Base_Proyectos_v1', hojas: ['Hoja1', 'Hoja2', 'Hoja3', 'Hoja4', 'Hoja5'], creado: '2026-03-15T12:00:00-05:00' });
-    drive.agregarPlantilla(plantillasCiclo, { id: 'P2', nombre: 'Plantilla_Informe_Financiero_v2', hojas: ['Hoja1', 'Hoja2', 'Hoja3'], creado: '2026-03-10T12:00:00-05:00' });
+    drive.agregarPlantilla(plantillasCiclo, { id: 'P1', nombre: 'Plantilla_Base_Proyectos_v1', hojas: ['LEER PRIMERO', 'R - Reg. Investigador', 'R - Proyectos internos', 'R - Semilleros', 'R - Grupo Investigación'], creado: '2026-03-15T12:00:00-05:00' });
+    drive.agregarPlantilla(plantillasCiclo, { id: 'P2', nombre: 'Plantilla_Informe_Financiero_v2', hojas: ['LEER PRIMERO', 'R - Journal', 'R - Conferencia'], creado: '2026-03-10T12:00:00-05:00' });
   }
   // P2 figura en uso desde Ciclo 2026-I (§7 de la spec).
-  if (!opciones.sinPlantillas) agregarFilas(drive, 'SYS - Tareas', [{ 'ID operación': 'semilla-p2-0001', 'ID tarea': 'DEMO-semilla-p2', 'Ciclo': 'Ciclo 2026-I', 'Título': 'Informe financiero', 'ID plantilla': 'P2', 'Hoja inicial': 'Hoja1', 'Hoja final': 'Hoja3', 'Estado': 'Completado', 'Fecha registro': '2026-03-12T12:00:00.000Z', 'Simulación': 'Sí' }]);
+  if (!opciones.sinPlantillas) agregarFilas(drive, 'SYS - Tareas', [{ 'ID operación': 'semilla-p2-0001', 'ID tarea': 'TAREA-semilla-p2', 'Ciclo': 'Ciclo 2026-I', 'Título': 'Informe financiero', 'ID plantilla': 'P2', 'Hoja inicial': 'R - Journal', 'Hoja final': 'R - Conferencia', 'Estado': 'Completado', 'Fecha registro': '2026-03-12T12:00:00.000Z' }]);
   // Con `sembrar` la BD lleva los investigadores de tests/fixtures/base-datos.json (filas DEMO-).
   if (opciones.sembrar) sembrarFixtures(s, drive);
-  return { s, drive, id: ID_INSTANCIA_PRUEBA };
+  return { s, drive, id: ID_INSTANCIA_PRUEBA, classroom: classroom.estado };
 }
 
 // Convierte los investigadores del fixture en filas DB - … / SYS - … con IDs DEMO-,

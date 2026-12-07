@@ -1,3 +1,10 @@
+# Estado vigente — fase 3: flujos reales (2026-12-06)
+
+- Fase 3 en `feat/flujos-reales`, spec `docs/spec-flujos-reales.md`, ejecutada con /minerva. Cortes aprobados: 1 Acceso y roles, 2 Ciclo, 3 Clases, 4 CU-002 real, 5 Recolección, 6 Multiciclo. El corte 5 necesitó 2 iteraciones: la huella base64 a veces empezaba por «-» y se escapaba con «'»; ahora lleva prefijo «h». Revisión final: minos sin bloqueantes; cerbero sin hallazgos críticos ni altos.
+- Verificado: `npm test` 162/162 con lint; navegador 39/39. Playwright 1.65 busca Chromium 1254 y solo hay 1243: `EMPIRIA_CHROMIUM_PATH=$HOME/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell npm run test:browser` (sin la variable se cuelga). Todo probado con dobles en memoria; Classroom real aún no probado.
+- Riesgos: `cerrarCiclo` usa `getUserLock` y publicar usa `getScriptLock` (carrera improbable); si «Cerrar y abrir» falla en la apertura, el diálogo da error al reintentar; huellas antiguas sin «h» se recolectan una vez como actualización; el lector puede leer `SYS - Personas` en Drive (README); ámbito `drive` completo; `script.scriptapp` no declarado (confirmar en Apps Script).
+- Siguiente: subir con `npm run subir`; en Apps Script real, CA22 de la fase 2 y recorrido completo con una clase de prueba de Classroom (scopes con cuenta institucional); después fase 4 de `docs/plan-entrega-final.md`. Entrega: jueves 2026-12-10.
+
 # Estado vigente — fase 2: instancia por ciclo (2026-12-06)
 
 - Fase 2 en `feat/instancia-ciclo` (desde feat/calidad). Spec `docs/spec-instancia-ciclo.md` (2 rondas de pez dorado). 4 cortes aprobados en 1 iteración cada uno; minos sin bloqueantes (1/2).
@@ -5,7 +12,8 @@
 - Verificado: `npm test` 115/115 con lint; navegador 33/33 con Chromium `chromium_headless_shell-1243`.
 - Menores aceptados: `?ciclo=2026-II` sin prefijo «Ciclo» cae en el ciclo activo; Restaurar exige raíz con `CFG - Catálogos`; reparar con raíz incompleta y esquema inválido escribe la raíz antes de rechazar.
 - Riesgo: cada endpoint de datos abre también `Empiria_Instancia` (medir en Apps Script).
-- Pendiente: CA22 en Apps Script real (`npm run subir`, con confirmación de Piero): raíz nueva → ciclo 2026-II → 7 vistas sin errores → añadir columna en Config → Guardar y aplicar → aparece en R- y DB-. Después, fase 3 (`docs/plan-entrega-final.md`).
+- 2026-12-06: fase 2 subida con `npm run subir` (41 archivos; reclonado y verificado igual a `src/`).
+- Pendiente: CA22 en Apps Script real: raíz nueva → ciclo 2026-II → 7 vistas sin errores → añadir columna en Config → Guardar y aplicar → aparece en R- y DB-. Después, fase 3 (`docs/plan-entrega-final.md`).
 
 # Estado vigente — fase 1 de calidad (2026-12-06)
 

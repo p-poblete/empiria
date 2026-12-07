@@ -1,0 +1,46 @@
+<!-- INICIO: reporte-comparativo (CA27): ciclos × tablas DB - …, con totales. «—» = sin dato. -->
+<section aria-labelledby="tab-reporte-comparativo" class="glass-card inv-panel space-y-4" id="reporte-comparativo" x-cloak x-show="$store.reportes.visibles && $store.reportes.reporteActual === 'comparativo'" role="tabpanel">
+  <div>
+    <h3>Comparativo entre ciclos</h3>
+    <p class="reporte-nota">Filas con datos de cada tabla por ciclo e investigadores verificados. «—» indica que no hay dato (ciclo con error o tabla inexistente).</p>
+  </div>
+  <p id="estado-comparativo" x-show="$store.reportes.comparativo.cargando || $store.reportes.comparativo.error" :class="{ 'reporte-alerta': !!$store.reportes.comparativo.error }" class="reporte-nota" role="status" aria-live="polite" x-text="$store.reportes.comparativo.cargando ? 'Cargando comparativo…' : $store.reportes.comparativo.error"></p>
+  <button id="reintentar-comparativo" x-show="$store.reportes.comparativo.error" type="button" class="filtro-pill px-4 py-2" @click="$store.reportes.cargarComparativo(true)">Reintentar carga</button>
+  <ul id="avisos-comparativo" class="space-y-1" x-show="$store.reportes.comparativo.vista && $store.reportes.comparativo.vista.filas.some(f => f.error)">
+    <template x-for="fila in ($store.reportes.comparativo.vista ? $store.reportes.comparativo.vista.filas.filter(f => f.error) : [])" :key="fila.id">
+      <li class="reporte-alerta"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span x-text="'Ciclo ' + fila.id + ': ' + fila.error"></span></li>
+    </template>
+  </ul>
+  <div x-show="$store.reportes.comparativo.vista" aria-label="Comparativo entre ciclos, tabla con desplazamiento horizontal" class="reporte-tabla overflow-x-auto" role="region" tabindex="0">
+    <table id="tabla-comparativo" class="whitespace-nowrap">
+      <caption class="sr-only">Filas con datos por ciclo y tabla</caption>
+      <thead>
+        <tr>
+          <th scope="col">Ciclo</th>
+          <template x-for="columna in ($store.reportes.comparativo.vista ? $store.reportes.comparativo.vista.columnas : [])" :key="columna"><th scope="col" class="text-right" x-text="columna"></th></template>
+          <th scope="col" class="text-right">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-for="fila in ($store.reportes.comparativo.vista ? $store.reportes.comparativo.vista.filas : [])" :key="fila.id">
+          <tr>
+            <th scope="row" class="text-left font-semibold">
+              <span x-text="'Ciclo ' + fila.id"></span>
+              <span class="etiqueta-estado-ciclo" x-text="fila.estado"></span>
+            </th>
+            <template x-for="(celda, i) in fila.celdas" :key="i"><td class="text-right tabular-nums" x-text="celda"></td></template>
+            <td class="text-right tabular-nums font-semibold" x-text="fila.total"></td>
+          </tr>
+        </template>
+      </tbody>
+      <tfoot x-show="$store.reportes.comparativo.vista">
+        <tr class="font-semibold">
+          <th scope="row" class="text-left">Total</th>
+          <template x-for="(celda, i) in ($store.reportes.comparativo.vista ? $store.reportes.comparativo.vista.pie : [])" :key="i"><td class="text-right tabular-nums" x-text="celda"></td></template>
+          <td class="text-right tabular-nums" x-text="$store.reportes.comparativo.vista ? $store.reportes.comparativo.vista.total : ''"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+<!-- FIN: reporte-comparativo -->
