@@ -1,3 +1,12 @@
+# Fase 4 — cierre (2026-12-08)
+
+- Revisión visual (linceo, 2 iteraciones) de las 8 vistas a 1280/390 px: la cabecera se encogía en vistas largas (`flex-shrink: 0` en `.glass-header`); menú móvil en 4 columnas (la regla efectiva está en el segundo `@media (max-width: 767px)` de Estilos, ~l. 544); pestañas de Reportes en una línea con scroll; botones de Clases unificados; «Asignar tarea» a ancho completo en móvil; ranking «No registrado» más pequeño. Los pendientes de la fase 1 quedan resueltos o no se reproducen.
+- `scripts/preview.cjs` expone los endpoints de la fase 3 (Ciclo, Clases, recolección, comparativo). README actualizado al estado real (sin demo, clasp `--force`, recorrido con Classroom).
+- minos: sin bloqueantes; cerbero: sin críticos/altos/medios (bajos: `drive` completo, mensaje interno en `Instancia.gs:589`, `sinEntregar` cae al `userId`, que se deja así a propósito). Corregidos los textos que decían «solo TURNED_IN».
+- Menores aceptados: la 3.ª pestaña de Reportes no asoma a 390 px; cabecera móvil 170–200 px; título de cabecera duplica el de la vista; `RegistroGoogle.gs:66` copia siempre `ids.registro` sea cual sea la plantilla; falta un test del texto «sin entregar» en el diálogo de cierre.
+- Verificado: `npm test` 164/164, navegador 39/39.
+- Pendiente: (1) la cuenta de prueba entrega R - Semilleros → recolectar → Reportes (con `npm run subir` antes); (2) decidir el documento de entrega (la explicación actual es de noviembre). Entrega: jueves 2026-12-10.
+
 # Recorrido con Classroom real (2026-12-08)
 
 - En /dev con la instancia «Empiria · Prueba fase 3 (2026-12-06)»: los permisos de Classroom funcionan con la cuenta institucional; clase «Empiria — Pruebas» vinculada al ciclo 2026-II (roster en vivo: 1 estudiante, la cuenta de prueba); tarea «Prueba Empiria — Semilleros (2026-12-08)» publicada (≈60 s, solo R - Semilleros, vence el 12/12); recolectar sin entregas → «Sin entregar: 1», con el nombre.

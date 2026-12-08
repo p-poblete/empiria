@@ -308,7 +308,8 @@ function publicarTarea(instancia, ciclo, datos) {
 }
 
 // Enviada: TURNED_IN, o RETURNED si alguna vez se entregó (el profesor la devolvió antes de recolectarla).
-// Una RETURNED sin entrega previa es un borrador devuelto y no se recolecta.
+// Una RETURNED sin entrega previa es un borrador devuelto y no se recolecta. Decisión: una RETURNED
+// enviada se recolecta tal como esté, aunque el estudiante la esté editando de nuevo.
 function entregaEnviada_(e) {
   if (e.state === 'TURNED_IN') return true;
   if (e.state !== 'RETURNED') return false;
@@ -357,7 +358,7 @@ function cancelarTarea(instancia, ciclo, idOperacion, opciones) {
   });
 }
 
-// CA23-CA25: recolección de las entregas TURNED_IN de una tarea publicada.
+// CA23-CA25: recolección de las entregas enviadas (entregaEnviada_) de una tarea publicada.
 var LIMITE_RECOLECCION_MS_ = 4.5 * 60 * 1000;
 
 function relojMs_() { return Date.now(); }

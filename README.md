@@ -1,6 +1,6 @@
 # Empiria · Gestión de investigación
 
-Aplicación web de demostración en Google Apps Script, con interfaz en español.
+Aplicación web en Google Apps Script, con interfaz en español, para gestionar la investigación de un ciclo académico: el director distribuye plantillas de registro como tareas de Google Classroom (CU-002), recolecta las entregas en la base de datos del ciclo y consulta los reportes (CU-005). No hay modo demo: todos los flujos usan Drive, Sheets y Classroom reales; los datos de prueba solo existen en `tests/fixtures/`.
 
 ## Organización
 
@@ -13,6 +13,7 @@ Aplicación web de demostración en Google Apps Script, con interfaz en español
 | `docs/` | Instrucciones y auditoría visual. |
 | `recursos/imagenes/` | Imágenes y referencias SVG. |
 | `recursos/diseno/` | Guía visual y diagrama Excalidraw. |
+| `esquema/` | `predeterminado.json`: columnas de negocio por defecto de las tablas. |
 | `datos/` | Hoja de cálculo de referencia. |
 | `archivos/` | Archivo ZIP existente. |
 
@@ -20,7 +21,7 @@ Aplicación web de demostración en Google Apps Script, con interfaz en español
 
 ## Uso en Google Apps Script
 
-Crea en el editor de Apps Script los archivos de `src/`, conservando sus nombres originales y acentos, sin añadir las carpetas al nombre. La app es multipágina: `doGet` sirve una vista por petición según los parámetros de URL `instancia`, `vista` y `ciclo`.
+Sube `src/` con `clasp` (ver [Subir con clasp](#subir-con-clasp)). La app es multipágina: `doGet` sirve una vista por petición según los parámetros de URL `instancia`, `vista` y `ciclo`.
 
 Las llamadas `include('…')` usan la ruta de carpeta del archivo (`include('comun/Base')`, `include('vistas/partes/TablaPublicaciones')`), tal como `clasp` las conserva en el proyecto.
 
@@ -53,6 +54,8 @@ cp .clasp.example.json .clasp.json   # y reemplaza PEGAR_ID por el ID del script
 npm run subir            # clasp push
 ```
 
+Si cambia `appsscript.json`, `clasp push` puede saltarse la subida: usa `npx clasp push --force`. Después, en el editor: **Implementar → Nueva implementación → Aplicación web**, *Ejecutar como: usuario que accede* y acceso para el dominio. Cada cuenta autoriza los permisos la primera vez que abre la URL.
+
 `.clasp.json` está ignorado por Git. `clasp` conserva las carpetas en el nombre del archivo (`src/vistas/Tareas.html` pasa a ser `vistas/Tareas`) y los `include()` ya usan esa forma.
 
 ## Instancias
@@ -63,31 +66,25 @@ Todos los endpoints de la app reciben el ID de la instancia como primer argument
 
 **Datos.** Las instancias nuevas se crean sin filas de ejemplo; los datos de prueba viven en `tests/fixtures/` y solo los usan los tests y la vista local. **Reportes** usa el lector real (`obtenerDatosReportes(instancia, …)`, ver [mapeo CU-005](docs/MAPEO_SHEETS_CU005.md)): lee las tablas de la instancia, excluye las bajas aprobadas y, con una BD sin filas, muestra el estado vacío. Ya no se lee `BASE_DATOS_EMPIRIA`.
 
-**Recolección.** El director recolecta las entregas `TURNED_IN` de una tarea con «Recolectar entregas» en Tareas (`recolectarTarea`, 4 min 30 s por llamada; «Continuar» procesa los pendientes). Las funciones `Registro*_` reciben la instancia y el ciclo ya abiertos con rol director; ya no hay puntos de entrada del editor ni `EMPIRIA_ADMINISTRADORES`/`EMPIRIA_INSTANCIA_EDITOR`.
+**Recolección.** El director recolecta las entregas enviadas de una tarea (`TURNED_IN`, o `RETURNED` si se entregaron antes; una devuelta se recolecta tal como esté) con «Recolectar entregas» en Tareas (`recolectarTarea`, 4 min 30 s por llamada; «Continuar» procesa los pendientes). Las funciones `Registro*_` reciben la instancia y el ciclo ya abiertos con rol director; ya no hay puntos de entrada del editor ni `EMPIRIA_ADMINISTRADORES`/`EMPIRIA_INSTANCIA_EDITOR`.
 
-**Recorrido real en Apps Script (a cargo del usuario):**
+**Recorrido real en Apps Script:**
 
-1. Copiar `src/` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar los ámbitos de Classroom, Drive y Sheets.
+1. Subir con `clasp` y desplegar como aplicación web, *Ejecutar como: usuario que accede*; autorizar los ámbitos de Classroom, Drive y Sheets.
 2. Abrir la URL sin parámetros: debe verse Config.
 3. Crear una instancia, abrir el primer ciclo y abrir el enlace `?instancia=ID`.
-4. Comprobar Reportes (vacío hasta registrar investigadores), Configuración, Plantillas y un consolidado; añadir una columna en el esquema y «Guardar y aplicar».
-5. Borrar una pestaña de la BD, recargar y usar «Generar lo que falta».
-6. Con otra cuenta con acceso de lector, comprobar `PERMISO: solo el director` al guardar.
-7. Publicar una tarea de prueba, enviarla desde una cuenta de estudiante y usar «Recolectar entregas».
+4. En **Clases**, vincular una clase de Classroom donde la cuenta es profesora.
+5. En **Tareas**, publicar una tarea con una plantilla; desde una cuenta de estudiante, llenar la copia y pulsar *Entregar*.
+6. En **Tareas**, «Recolectar entregas» y comprobar los datos en **Reportes** y en un consolidado.
+7. En **Configuración**, añadir una columna al esquema y «Guardar y aplicar»: aparece en `R - …` y `DB - …`.
+8. Borrar una pestaña de la BD, recargar y usar «Generar lo que falta».
+9. Con una cuenta lectora en `SYS - Usuarios`, comprobar que solo ve Inicio y Reportes.
 
-## Actualización con Alpine.js
+## Arquitectura del cliente
 
-El [plan de migración](docs/PLAN_MIGRACION_ALPINE.md) recoge las etapas, criterios de evaluación y estado de avance para CU-002 y CU-005. Ambos CUs incorporan navegación, estados de carga y poblamiento reactivo con Alpine 3.17.5. La [guía del código](docs/GUIA_ALPINE.md) explica el recorrido de cada petición y las directivas utilizadas.
+Alpine 3.17.5 (CDN) gestiona el estado de cada vista con stores propios; `llamarServidor` y `llamarServidorCiclo` (en `comun/Base`) envuelven `google.script.run` en promesas y anteponen la instancia y el ciclo. La [guía del código](docs/GUIA_ALPINE.md) explica el recorrido de cada petición; la [explicación de la entrega anterior](docs/EXPLICACION_ENTREGA_ALPINE.md) conserva la defensa de CU-002 y CU-005.
 
-Al copiar esta versión al editor de Apps Script, incluye los HTML `Navegacion`, `Reactivos`, `AlpineTareas`, `AlpineReportes` y `TablaPublicaciones`, además de los archivos existentes. `Reactivos` contiene el adaptador compartido de Apps Script; cada módulo registra su estado reactivo en su propio archivo. Las directivas permanecen en las vistas. Alpine se carga desde CDN y requiere conexión a Internet.
-
-## Guía para la entrega
-
-La explicación del funcionamiento está disponible en [Markdown](docs/EXPLICACION_ENTREGA_ALPINE.md) y [PDF](docs/EXPLICACION_ENTREGA_ALPINE.pdf): arquitectura, navegación, puente con Apps Script, carga, recorrido de ambos CUs y preguntas individuales.
-
-El servidor está separado en `Código.gs`, `Instancia.gs`, `InstanciaEstructura.gs`, `SistemaServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs`, `Esquema.gs` (contrato de tablas, obligatorio) y los módulos `Registro*.gs` (solo desde el editor). Para preparar todos los GS y HTML con nombres únicos, ejecuta `node scripts/preparar-entrega-alpine.cjs` y sigue la [lista de instalación](docs/ENTREGA_ALPINE.md). Reemplaza también Código.gs para evitar funciones duplicadas.
-
-Parámetros y catálogos viven en la instancia.
+El servidor está separado por responsabilidad: `Código.gs` (entrada y vistas), `Instancia.gs` e `InstanciaEstructura.gs` (instancia, ciclos y reparación), `Esquema.gs` y `EsquemaPredeterminado.gs` (contrato de tablas), `SistemaServidor.gs`, `ClasesServidor.gs`, `TareasServidor.gs`, `ReportesServidor.gs`, `Consolidados.gs` y los módulos `Registro*.gs` (copias de Classroom, validación e importación).
 
 ## Pruebas locales
 
@@ -102,13 +99,13 @@ npm run test:browser
 
 Las pruebas componen los HTML, ejecutan Alpine real y prueban los endpoints bajo dobles de los servicios de Google. No despliegan ni necesitan una cuenta de Google. GitHub Actions ejecuta estas comprobaciones al subir cambios y en los pull requests.
 
-La publicación de tareas usa Google Classroom (CU-002); no hay inicio de sesión propio: la cuenta es la de Google que abre la aplicación. El despliegue en Apps Script queda pospuesto. La configuración y los límites de esta demo están en la guía.
+No hay inicio de sesión propio: la cuenta es la de Google que abre la aplicación y su rol sale de `SYS - Usuarios`.
 
 ## Registro y recolección con Sheets
 
-El [flujo de registro](docs/FLUJO_REGISTRO_CLASSROOM.md) define la distribución de copias individuales, captura, recolección y consulta. Los módulos privados `src/servidor/Registro*.gs` preparan una prueba individual de Classroom y validan/importan datos a Sheets con IDs persistentes y bajas lógicas. Todavía no están conectados a los botones de la demo. La prueba manual en Google confirmó configuración, creación de borrador y diagnóstico de estructura/protecciones; siguen pendientes la edición con cuenta investigadora y la recolección real.
+El [flujo de registro](docs/FLUJO_REGISTRO_CLASSROOM.md) define la distribución de copias individuales, captura, recolección y consulta. Los módulos `src/servidor/Registro*.gs` crean las copias individuales, validan las entregas e importan los datos a Sheets con IDs persistentes y bajas lógicas; los usan «Publicar» y «Recolectar entregas» de Tareas.
 
-El [esquema predeterminado](esquema/predeterminado.json) (formato v4, solo columnas de negocio) es la fuente única de las tablas de captura y destino; `npm run build:esquema` genera `src/servidor/EsquemaPredeterminado.gs` y un test falla si está desactualizado; la [guía de prueba real](docs/PRUEBA_REGISTRO_CLASSROOM.md) explica configuración, permisos y límites. `npm run preparar:registro` genera las funciones de arranque para el editor a partir de `datos/registro-prueba.local.json`, ignorado por Git; para otra instalación usa `datos/registro-prueba.example.json`. Los módulos `Registro*.gs` ya forman parte del proyecto; la instancia de trabajo se fija con la Script Property `EMPIRIA_INSTANCIA_EDITOR`.
+El [esquema predeterminado](esquema/predeterminado.json) (formato v4, solo columnas de negocio) es la fuente única de las tablas de captura y destino; `npm run build:esquema` genera `src/servidor/EsquemaPredeterminado.gs` y un test falla si está desactualizado; la [guía de prueba real](docs/PRUEBA_REGISTRO_CLASSROOM.md) explica permisos y límites de Classroom.
 
 ## Probar sin Apps Script
 
@@ -117,6 +114,6 @@ npm ci
 npm run preview
 ```
 
-Abre **http://127.0.0.1:4173**. La vista local compone los HTML del proyecto y ejecuta sus endpoints en Node con servicios de Google simulados, incluidos los consolidados de solo consulta. No usa cuentas de Google ni crea archivos en Sheets o tareas en Classroom. Los datos se mantienen en memoria y se pierden al detener el proceso; recargar la página inicia otra sesión de demostración.
+Abre **http://127.0.0.1:4173**. La vista local compone los HTML del proyecto y ejecuta sus endpoints en Node con servicios de Google simulados, incluidos los consolidados de solo consulta. No usa cuentas de Google ni crea archivos en Sheets o tareas en Classroom. Los datos se mantienen en memoria y se pierden al detener el proceso; reiniciar el proceso vuelve a los datos de `tests/fixtures/`.
 
 Se usa el reloj real: para publicar, elige una fecha futura dentro del ciclo 2026-II. Alpine se sirve localmente; estilos e iconos externos requieren Internet. Puedes cambiar el puerto con `EMPIRIA_PUERTO` y la espera simulada con `EMPIRIA_LATENCIA_MS` (500 ms por defecto). Detén el servidor con Ctrl+C.

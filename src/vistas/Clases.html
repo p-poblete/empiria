@@ -50,8 +50,8 @@
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <a x-show="c.enlace" :href="c.enlace" target="_blank" rel="noopener noreferrer" class="filtro-pill inline-flex items-center whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium border border-slate-300">Abrir en Classroom</a>
-                    <button type="button" class="filtro-pill px-4 py-1.5 text-xs" data-accion="estudiantes" :aria-expanded="$store.clasesVista.abierta === c.id" :aria-controls="'estudiantes-' + c.id" @click="$store.clasesVista.alternarEstudiantes(c.id)">Estudiantes</button>
-                    <button type="button" class="filtro-pill px-4 py-1.5 text-xs" data-accion="desvincular" :disabled="$store.clasesVista.ocupado" @click="$store.clasesVista.desvincular(c.id)">Desvincular</button>
+                    <button type="button" class="filtro-pill inline-flex items-center whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium border border-slate-300" data-accion="estudiantes" :aria-expanded="$store.clasesVista.abierta === c.id" :aria-controls="'estudiantes-' + c.id" @click="$store.clasesVista.alternarEstudiantes(c.id)">Estudiantes</button>
+                    <button type="button" class="filtro-pill inline-flex items-center whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium border border-slate-300" data-accion="desvincular" :disabled="$store.clasesVista.ocupado" @click="$store.clasesVista.desvincular(c.id)">Desvincular</button>
                   </div>
                 </div>
                 <div :id="'estudiantes-' + c.id" class="mt-3" x-show="$store.clasesVista.abierta === c.id">

@@ -591,7 +591,7 @@ function abrirCicloBloqueado_(instancia, d) {
 }
 
 // INICIO: Cierre de ciclo (CA8, CA9)
-// CA8: tareas publicadas del ciclo con el recuento de entregas TURNED_IN sin recolectar (mismo criterio
+// CA8: tareas publicadas del ciclo con el recuento de entregas enviadas (entregaEnviada_) sin recolectar (mismo criterio
 // que cancelarTarea). Sin clase o si Classroom no responde, el recuento es null (sin consultar).
 function entregasPendientesCiclo_(abierta) {
   return leerTareasInstancia_(abierta).filas
