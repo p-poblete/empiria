@@ -30,18 +30,18 @@ test('CA8: cerrarCiclo cierra solo el activo, anota Fecha cierre, cancela lo no 
   assert.match(mensaje(() => s.cerrarCiclo(ID, '2026-II')), /^INSTANCIA: /);
 });
 
-test('CA8: la confirmación de cierre cuenta las entregas TURNED_IN sin recolectar consultando Classroom', () => {
+test('CA8: la confirmación de cierre cuenta las entregas sin recolectar y las sin entregar consultando Classroom', () => {
   const { s, drive, classroom } = servidorConInstancia();
   agregarFilas(drive, 'SYS - Tareas', [
     { 'ID operación': 'op-real', 'ID tarea': 'CW123', 'ID clase Classroom': 'DEMO-CLS-2026-II', Título: 'Informe', Estado: 'Completado' },
     { 'ID operación': 'op-sin-clase', 'ID tarea': 'CW999', Título: 'Sin clase', Estado: 'Completado' }]);
   classroom.entregas.CW123 = [{ id: 'E1', userId: 'u1', state: 'TURNED_IN' }, { id: 'E2', userId: 'u2', state: 'TURNED_IN' }, { id: 'E3', userId: 'u3', state: 'TURNED_IN' }, { id: 'E4', userId: 'u3', state: 'CREATED' }];
   agregarFilas(drive, 'SYS - Entregas', [{ 'ID clase Classroom': 'DEMO-CLS-2026-II', 'ID tarea Classroom': 'CW123', 'ID entrega Classroom': 'E1', 'Última recolección': '2026-11-05T12:00:00.000Z' }]);
-  const cuentas = () => JSON.parse(JSON.stringify(s.obtenerAvisoCierreCiclo(ID, '2026-II').tareas)).map(t => [t.idTarea, t.entregasSinRecolectar]);
-  assert.deepEqual(cuentas(), [['TAREA-semilla-p2', null], ['CW123', 2], ['CW999', null]]);
+  const cuentas = () => JSON.parse(JSON.stringify(s.obtenerAvisoCierreCiclo(ID, '2026-II').tareas)).map(t => [t.idTarea, t.entregasSinRecolectar, t.entregasSinEntregar]);
+  assert.deepEqual(cuentas(), [['TAREA-semilla-p2', null, null], ['CW123', 2, 1], ['CW999', null, null]]);
   // Si Classroom falla, el recuento queda sin consultar en lugar de romper el aviso.
   classroom.fallos['StudentSubmissions.list'] = 500;
-  assert.deepEqual(cuentas(), [['TAREA-semilla-p2', null], ['CW123', null], ['CW999', null]]);
+  assert.deepEqual(cuentas(), [['TAREA-semilla-p2', null, null], ['CW123', null, null], ['CW999', null, null]]);
 });
 
 test('CA8: reparar añade Fecha cierre a un SYS - Ciclos existente sin esa columna', () => {

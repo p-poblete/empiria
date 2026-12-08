@@ -462,7 +462,7 @@
     var informe = tareas.informeRecoleccion;
     if (!continuar || !informe || informe.idOperacion !== idOperacion) {
       var tarea = tareas.publicadas.find(function(t) { return t.idOperacion === idOperacion; });
-      informe = { idOperacion: idOperacion, titulo: tarea ? tarea.titulo : '', recolectadas: 0, sinCambios: 0, omitidas: 0, errores: [], pendientes: [] };
+      informe = { idOperacion: idOperacion, titulo: tarea ? tarea.titulo : '', recolectadas: 0, sinCambios: 0, omitidas: 0, sinEntregar: [], errores: [], pendientes: [] };
       continuar = false;
     }
     tareas.recolectando = idOperacion;
@@ -473,7 +473,7 @@
       tareas.informeRecoleccion = {
         idOperacion: idOperacion, titulo: informe.titulo,
         recolectadas: informe.recolectadas + r.recolectadas, sinCambios: informe.sinCambios + r.sinCambios, omitidas: informe.omitidas + r.omitidas,
-        errores: informe.errores.concat(r.errores), pendientes: r.pendientes
+        sinEntregar: informe.sinEntregar.concat(r.sinEntregar || []), errores: informe.errores.concat(r.errores), pendientes: r.pendientes
       };
     } catch (error) {
       tareas.errorRecoleccion = 'No se pudo recolectar las entregas. ' + textoServidor(String(error && error.message || error));

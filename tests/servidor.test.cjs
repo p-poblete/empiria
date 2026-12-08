@@ -2,6 +2,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { servidorConInstancia, paginaCompuesta, agregarFilas, libroCiclo, libroRaiz } = require('./soporte.cjs');
+// El Registro del ciclo encabeza siempre el catálogo; estas pruebas miran solo Plantillas/.
+const sinBase = r => ({ ...r, plantillas: r.plantillas.filter(p => !p.base) });
 const filasTareas = (drive, id) => { const h = libroCiclo(drive, id).api.getSheetByName('SYS - Tareas'); return h.getRange(2, 1, h.getLastRow() - 1, 13).getValues(); };
 function actividad(id = 'operacion-prueba-1') {
   return { idOperacion: id, titulo: 'Seguimiento de noviembre', descripcion: 'Revisar avances', fecha: '2026-12-10', hora: '23:59', plantillaId: 'P1', idClase: 'DEMO-CLS-2026-II', hojaInicial: 'R - Reg. Investigador', hojaFinal: 'R - Semilleros' };
@@ -94,16 +96,28 @@ test('CA13/CA21: PERMISO: ciclo cerrado al escribir en un ciclo CERRADO; leerlo 
   const antes = filasTareas(drive, id).length;
   assert.throws(() => s.publicarTarea(id, 'Ciclo 2026-II', actividad()), /^Error: PERMISO: ciclo cerrado$/);
   assert.equal(filasTareas(drive, id).length, antes);
-  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.length, 2);
+  assert.equal(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.length, 2);
 });
 
 test('CA2: estado y cicloAsociado salen de SYS - Tareas; la fila Completado más antigua manda', () => {
   const { s, id, drive } = servidorConInstancia();
-  const por = () => Object.fromEntries(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.map(p => [p.id, [p.estado, p.cicloAsociado]]));
+  const por = () => Object.fromEntries(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.map(p => [p.id, [p.estado, p.cicloAsociado]]));
   assert.deepEqual(por(), { P1: ['disponible', null], P2: ['en_uso', 'Ciclo 2026-I'] });
   agregarFilas(drive, 'SYS - Tareas', [{ 'ID operación': 'anterior-0001', 'ID plantilla': 'P2', Ciclo: 'Ciclo 2025-II', Estado: 'Completado', 'Fecha registro': '2026-01-01T00:00:00.000Z' },
     { 'ID operación': 'cancelada-0001', 'ID plantilla': 'P1', Ciclo: 'Ciclo 2026-I', Estado: 'Cancelado', 'Fecha registro': '2026-01-01T00:00:00.000Z' }]);
   assert.deepEqual(por(), { P1: ['disponible', null], P2: ['en_uso', 'Ciclo 2025-II'] });
+});
+
+test('el Registro del ciclo encabeza el catálogo como plantilla base y se puede publicar con él', () => {
+  const { s, id } = servidorConInstancia();
+  const [base, ...resto] = s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas;
+  assert.equal(base.base, true);
+  assert.equal(base.nombre, 'Empiria_Registro');
+  assert.equal(base.estado, 'disponible');
+  assert.ok(resto.every(p => !p.base));
+  assert.equal(s.publicarTarea(id, 'Ciclo 2026-II', { ...actividad(), plantillaId: base.id }).estado, 'Completado');
+  const usada = s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas[0];
+  assert.deepEqual([usada.id, usada.estado, usada.cicloAsociado], [base.id, 'en_uso', 'Ciclo 2026-II']);
 });
 
 test('CA6: publicar escribe una fila Completado, reenviar no duplica y una plantilla en uso en el ciclo se reutiliza', () => {
@@ -113,7 +127,7 @@ test('CA6: publicar escribe una fila Completado, reenviar no duplica y una plant
   const filas = filasTareas(drive, id);
   assert.equal(filas.length, 2);
   assert.equal([filas[1][0], filas[1][1], filas[1][2], filas[1][3], filas[1][6], filas[1][10], filas[1][12]].join('|'), ['operacion-prueba-1', uno.idTarea, 'Ciclo 2026-II', 'DEMO-CLS-2026-II', 'P1', 'Completado', 'https://classroom.google.com/c/DEMO-CLS-2026-II/a/CW1/details'].join('|'));
-  assert.deepEqual(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.filter(p => p.id === 'P1').map(p => p.estado + '|' + p.cicloAsociado).join(), 'en_uso|Ciclo 2026-II');
+  assert.deepEqual(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.filter(p => p.id === 'P1').map(p => p.estado + '|' + p.cicloAsociado).join(), 'en_uso|Ciclo 2026-II');
   assert.equal(s.publicarTarea(id, 'Ciclo 2026-II', { ...actividad('operacion-prueba-2'), titulo: 'Otro título' }).estado, 'Completado');
 });
 
@@ -137,7 +151,7 @@ test('CA7: cancelar pasa la fila a Cancelado o registra una fila Cancelado si no
   const filas = filasTareas(drive, id);
   assert.deepEqual(filas.map(f => [f[0], f[10]]), [['semilla-p2-0001', 'Completado'], ['operacion-prueba-1', 'Cancelado'], ['operacion-prueba-2', 'Cancelado']]);
   assert.equal(s.publicarTarea(id, 'Ciclo 2026-II', actividad('operacion-prueba-2')).estado, 'Cancelado');
-  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.find(p => p.id === 'P1').estado, 'disponible');
+  assert.equal(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.find(p => p.id === 'P1').estado, 'disponible');
 });
 
 test('CA6: reenviar una operación registrada la devuelve aunque cambie la fecha de fin del ciclo', () => {
@@ -170,8 +184,8 @@ test('CA15: publicar exige una clase vinculada del ciclo y la guarda en ID clase
 test('CA14/CA16: los endpoints usan el ciclo recibido; un ciclo CERRADO se lee de su BD y no admite escrituras', () => {
   const { s, id, drive } = servidorConInstancia();
   assert.deepEqual(JSON.parse(JSON.stringify(s.obtenerDatosReportes(id, 'Ciclo 2026-I'))), { investigadores: [] });
-  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-I').plantillas.length, 0);
-  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.length, 2);
+  assert.equal(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-I')).plantillas.length, 0);
+  assert.equal(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.length, 2);
   assert.throws(() => s.publicarTarea(id, 'Ciclo 2026-I', actividad()), /^Error: PERMISO: ciclo cerrado$/);
   assert.throws(() => s.crearPlantillaInstancia(id, 'Ciclo 2026-I', 'Otra', ''), /^Error: PERMISO: ciclo cerrado$/);
   assert.throws(() => s.cancelarTarea(id, 'Ciclo 2026-I', 'operacion-prueba-9'), /^Error: PERMISO: ciclo cerrado$/);

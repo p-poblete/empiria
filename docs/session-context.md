@@ -1,3 +1,10 @@
+# Recorrido con Classroom real (2026-12-08)
+
+- En /dev con la instancia «Empiria · Prueba fase 3 (2026-12-06)»: los permisos de Classroom funcionan con la cuenta institucional; clase «Empiria — Pruebas» vinculada al ciclo 2026-II (roster en vivo: 1 estudiante, la cuenta de prueba); tarea «Prueba Empiria — Semilleros (2026-12-08)» publicada (≈60 s, solo R - Semilleros, vence el 12/12); recolectar sin entregas → «Sin entregar: 1», con el nombre.
+- Cambios (164/164, navegador 39/39, subidos con `npm run subir`): Empiria_Registro del ciclo encabeza Plantillas/Tareas como plantilla base (`base: true`, no se mueve en Drive); las entregas RETURNED que se enviaron antes se recolectan y cuentan como pendientes (`entregaEnviada_`); el informe nombra a quien no entregó (`sinEntregar`); el aviso de cierre muestra «sin entregar» y que las tareas siguen abiertas en Classroom.
+- Casos límite revisados sin cambio: entrega en blanco cuenta como «Sin cambios»; vencida la fecha no hay corte (Classroom acepta tardías y Empiria no marca «tarde»); tras cerrar el ciclo no se recolecta.
+- Pendiente: la cuenta de prueba debe llenar R - Semilleros y pulsar Entregar → recolectar → ver en Reportes. Texto del diálogo «Nueva plantilla» dice «Sheets en blanco» pero copia el Registro. Después, fase 4.
+
 # Prueba real en Apps Script (2026-12-06, noche)
 
 - Subido con `npx clasp push --force` (sin `--force`, clasp salta la subida al cambiar el manifiesto). CA22 aprobado en real con la cuenta institucional: raíz nueva «Empiria · Prueba fase 3 (2026-12-06)» → ciclo 2026-II → 7 vistas sin errores de consola → columna «Prueba CA22» en `R - Semilleros` y `DB - Semilleros`.

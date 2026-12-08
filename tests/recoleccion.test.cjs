@@ -27,11 +27,13 @@ function entorno(entregas, comportamiento = () => ({ creados: 1, actualizados: 0
 }
 const E = (id, userId, state = 'TURNED_IN') => ({ id, userId, state });
 
-test('CA23: recolecta las TURNED_IN (paginadas), cuenta omitidas y sinCambios', () => {
-  const { s, llamadas } = entorno([E('E1', 'u1'), E('E2', 'u2'), E('E3', 'u3', 'CREATED'), E('E4', 'u3'), E('E5', 'u1', 'RETURNED')], id => id === 'E2' ? { creados: 0, actualizados: 0, sinCambios: 1, avisos: [] } : { creados: 0, actualizados: 1, sinCambios: 0, avisos: [] });
+test('CA23: recolecta las enviadas (paginadas), también las devueltas tras enviarse; nombra a quien no entregó', () => {
+  // E5: borrador devuelto sin haberse enviado. E6: enviada y devuelta por el profesor antes de recolectarla.
+  const devuelta = { ...E('E6', 'u2', 'RETURNED'), submissionHistory: [{ stateHistory: { state: 'CREATED' } }, { stateHistory: { state: 'TURNED_IN' } }, { stateHistory: { state: 'RETURNED' } }] };
+  const { s, llamadas } = entorno([E('E1', 'u1'), E('E2', 'u2'), E('E3', 'u3', 'CREATED'), E('E4', 'u3'), E('E5', 'u1', 'RETURNED'), devuelta], id => id === 'E2' ? { creados: 0, actualizados: 0, sinCambios: 1, avisos: [] } : { creados: 0, actualizados: 1, sinCambios: 0, avisos: [] });
   const r = json(s.recolectarTarea(ID, CICLO, OP));
-  assert.deepEqual(r, { recolectadas: 2, sinCambios: 1, omitidas: 2, errores: [], pendientes: [] });
-  assert.deepEqual(llamadas.map(l => l[2]), ['E1', 'E2', 'E4']);
+  assert.deepEqual(r, { recolectadas: 3, sinCambios: 1, omitidas: 2, sinEntregar: ['Valeria Soto', 'Mariana Quispe'], errores: [], pendientes: [] });
+  assert.deepEqual(llamadas.map(l => l[2]), ['E1', 'E2', 'E4', 'E6']);
   assert.deepEqual(llamadas[0].slice(0, 2), [CLASE, 'CW1']);
 });
 
@@ -61,7 +63,7 @@ test('CA24: al agotar el tiempo devuelve pendientes y la siguiente llamada los p
   const listados = () => classroom.llamadas.filter(l => l[0] === 'StudentSubmissions.list').length;
   const antes = listados();
   const segunda = json(s.recolectarTarea(ID, CICLO, OP, primera.pendientes));
-  assert.deepEqual(segunda, { recolectadas: 1, sinCambios: 0, omitidas: 0, errores: [], pendientes: [] });
+  assert.deepEqual(segunda, { recolectadas: 1, sinCambios: 0, omitidas: 0, sinEntregar: [], errores: [], pendientes: [] });
   assert.equal(listados(), antes);
   assert.deepEqual(llamadas.map(l => l[0]), ['E1', 'E2', 'E3', 'E4']);
   // Con el reloj ya vencido avanza al menos una entrega por llamada.
@@ -73,7 +75,7 @@ test('CA24: al agotar el tiempo devuelve pendientes y la siguiente llamada los p
 test('CA23: una entrega pendiente que ya no está enviada sale como omitida; un ID ajeno, como error', () => {
   const { s } = entorno([E('E1', 'u1'), E('E2', 'u2', 'RECLAIMED_BY_STUDENT')]);
   const r = json(s.recolectarTarea(ID, CICLO, OP, ['E2', 'E-ajena']));
-  assert.deepEqual([r.omitidas, r.recolectadas, r.errores.length, r.errores[0].estudiante, r.errores[0].codigo], [1, 0, 1, 'E-ajena', 'CLASSROOM']);
+  assert.deepEqual([r.omitidas, r.sinEntregar, r.recolectadas, r.errores.length, r.errores[0].estudiante, r.errores[0].codigo], [1, ['Jorge Ríos'], 0, 1, 'E-ajena', 'CLASSROOM']);
 });
 
 test('CA23: da de alta a quien se unió a la clase tras publicar antes de recolectar', () => {

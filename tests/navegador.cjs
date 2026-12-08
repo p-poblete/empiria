@@ -250,7 +250,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
     }
     await escenario('Tareas: catálogo del servidor, carga, doble envío y éxito', async ({ page, control, llamadas }) => {
       await prepararTarea(page);
-      await expect(page.locator('#input-plantilla option')).toHaveCount(2);
+      await expect(page.locator('#input-plantilla option')).toHaveCount(3); // marcador + Empiria_Registro + P1
       await expect(page.locator('#ayuda-rango-hojas')).toHaveText(/R - Grupo Investigación/);
       const pausa = pendiente();
       control.publicarTarea = { despues: pausa.esperar };
@@ -280,7 +280,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
       control.obtenerPlantillasTarea = {};
       await page.getByRole('button', { name: 'Reintentar plantillas' }).click();
       await page.waitForFunction(() => !Alpine.store('tareas').cargandoPlantillas && !Alpine.store('tareas').errorPlantillas);
-      assert.equal(await page.evaluate(() => Alpine.store('tareas').disponibles.length), 1);
+      assert.equal(await page.evaluate(() => Alpine.store('tareas').disponibles.length), 2); // Empiria_Registro + P1
       control.obtenerPlantillasTarea = { respuesta: { plantillas: [], omitidas: 0 } };
       // No hay datos locales nuevos en esta sesión: el vacío del servidor debe verse.
       await page.evaluate(() => { return Alpine.store('tareas').cargarPlantillas(true); });
@@ -288,7 +288,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
     });
     await escenario('Plantillas: crear escribe en Plantillas/, abre la hoja real y recarga', async ({ page, llamadas }) => {
       await entrar(page, 'plantillas');
-      await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(2);
+      await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(3); // Empiria_Registro + P1 + P2
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         await page.screenshot({ path: path.join(capturas, 'plantillas-' + width + '.png'), fullPage: true });
@@ -299,7 +299,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await page.locator('#input-nombre-plantilla').fill('<b>Nueva</b> & co');
       await page.locator('#input-descripcion-plantilla').fill('Una descripción');
       await page.evaluate(() => crearPlantilla({ preventDefault() {} }));
-      await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(3);
+      await expect(page.locator('#lista-plantillas .plantilla-card')).toHaveCount(4);
       assert.equal(await page.locator('#lista-plantillas b').count(), 0);
       await expect(page.locator('#lista-plantillas')).toContainText('<b>Nueva</b> & co.gsheet');
       const abiertas = await page.evaluate(() => window.__ventanas.filter(v => !v.cerrada && v.opener === null).map(v => v.location.href));
@@ -317,7 +317,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await page.reload({ waitUntil: 'load' });
       await esperarPagina(page);
       await entrar(page, 'plantillas');
-      const estados = await page.evaluate(() => Alpine.store('tareas').plantillas.map(p => p.id + ':' + p.estado + ':' + p.cicloAsociado).join());
+      const estados = await page.evaluate(() => Alpine.store('tareas').plantillas.filter(p => !p.base).map(p => p.id + ':' + p.estado + ':' + p.cicloAsociado).join());
       assert.equal(estados, 'P1:en_uso:Ciclo 2026-II,P2:en_uso:Ciclo 2026-I');
       await expect(page.locator('#lista-plantillas')).toContainText('Ciclo 2026-II');
     });
@@ -584,6 +584,7 @@ const { crearDrive } = require('./dobles-drive.cjs');
       await expect(page.locator('#btn-continuar-recoleccion')).toBeVisible();
       await expect(page.locator('[data-recuento="recolectadas"]')).toHaveText('1');
       await expect(page.locator('[data-recuento="omitidas"]')).toHaveText('1');
+      await expect(page.locator('#sin-entregar-recoleccion')).toContainText('Valeria Soto');
       await page.locator('#btn-continuar-recoleccion').click();
       await expect(page.locator('#btn-continuar-recoleccion')).toBeHidden();
       await expect(page.locator('[data-recuento="recolectadas"]')).toHaveText('2');

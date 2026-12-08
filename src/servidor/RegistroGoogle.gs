@@ -87,8 +87,8 @@ function contextoEntregaRegistro_(abierta, idClase, idTarea, idEntrega, permitir
   var config = configuracionRegistro_(abierta);
   Classroom.Courses.Teachers.get(idClase, 'me');
   var entrega = Classroom.Courses.CourseWork.StudentSubmissions.get(idClase, idTarea, idEntrega);
-  // Política inicial explícita: se recolectan solo entregas enviadas.
-  if (entrega.state !== 'TURNED_IN' && !(permitirBorrador && ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT', 'RETURNED'].indexOf(entrega.state) !== -1)) errorRegistro_('ENTREGA_NO_ENVIADA');
+  // Se recolectan solo entregas enviadas (también las devueltas tras enviarse; ver entregaEnviada_).
+  if (!entregaEnviada_(entrega) && !(permitirBorrador && ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT', 'RETURNED'].indexOf(entrega.state) !== -1)) errorRegistro_('ENTREGA_NO_ENVIADA');
   var bd = SpreadsheetApp.openById(config.bd);
   var personas = tablaRegistro_(bd, 'SYS - Personas').filas.filter(function(p) {
     return String(p['ID usuario Classroom']) === String(entrega.userId) && p['Estado identidad'] === 'Verificada';

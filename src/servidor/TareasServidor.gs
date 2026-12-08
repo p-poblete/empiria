@@ -64,6 +64,12 @@ function obtenerPlantillasTarea(instancia, ciclo) {
     try { plantillas.push(plantillaDeArchivo_(a, SpreadsheetApp.openById(a.getId()), uso[a.getId()], capturas)); }
     catch (e) { omitidas++; }
   });
+  // El Empiria_Registro del ciclo encabeza el catálogo como plantilla base fija (sigue en la carpeta del ciclo).
+  try {
+    var base = plantillaDeArchivo_(DriveApp.getFileById(abierta.ids.registro), SpreadsheetApp.openById(abierta.ids.registro), uso[abierta.ids.registro], capturas);
+    base.base = true;
+    plantillas.unshift(base);
+  } catch (e) { omitidas++; }
   return { plantillas: plantillas, omitidas: omitidas };
 }
 
@@ -81,14 +87,14 @@ function crearPlantillaInstancia(instancia, ciclo, nombre, descripcion) {
   return plantillaDeArchivo_(archivo, SpreadsheetApp.openById(archivo.getId()), null, capturasPublicables_(abierta));
 }
 
-// Valida solo el archivo elegido, sin listar la carpeta (CA6): debe estar en Plantillas/ y ser hoja de cálculo.
+// Valida solo el archivo elegido, sin listar la carpeta (CA6): debe ser el Registro del ciclo o estar en Plantillas/, y ser hoja de cálculo.
 function plantillaPublicable_(abierta, idPlantilla) {
   var error = new Error('VALIDACION: plantilla no disponible en el catálogo del servidor.');
   if (typeof idPlantilla !== 'string' || !idPlantilla) throw error;
   var archivo, libro;
   try {
     archivo = DriveApp.getFileById(idPlantilla);
-    if (archivo.isTrashed() || archivo.getMimeType() !== MimeType.GOOGLE_SHEETS || !estaEnCarpeta_(archivo, abierta.ids.plantillas)) throw error;
+    if (archivo.isTrashed() || archivo.getMimeType() !== MimeType.GOOGLE_SHEETS || (idPlantilla !== abierta.ids.registro && !estaEnCarpeta_(archivo, abierta.ids.plantillas))) throw error;
     libro = SpreadsheetApp.openById(idPlantilla);
   } catch (e) { throw error; }
   return plantillaDeArchivo_(archivo, libro, null, capturasPublicables_(abierta));
@@ -301,22 +307,30 @@ function publicarTarea(instancia, ciclo, datos) {
   });
 }
 
-// CA20: entregas TURNED_IN de la tarea sin fila recolectada en SYS - Entregas.
-function contarEntregasSinRecolectar_(abierta, idClase, idTarea) {
+// Enviada: TURNED_IN, o RETURNED si alguna vez se entregó (el profesor la devolvió antes de recolectarla).
+// Una RETURNED sin entrega previa es un borrador devuelto y no se recolecta.
+function entregaEnviada_(e) {
+  if (e.state === 'TURNED_IN') return true;
+  if (e.state !== 'RETURNED') return false;
+  return (e.submissionHistory || []).some(function(h) { return h && h.stateHistory && h.stateHistory.state === 'TURNED_IN'; });
+}
+
+// CA20: entregas enviadas sin fila recolectada en SYS - Entregas (sinRecolectar) y entregas aún no enviadas (sinEntregar).
+function resumenEntregasTarea_(abierta, idClase, idTarea) {
   var recolectadas = {};
   leerTablaSistemaCiclo_(abierta, 'SYS - Entregas').filas.forEach(function(f) {
     if (leerTextoCeldaInstancia_(f['ID tarea Classroom']) === idTarea && leerTextoCeldaInstancia_(f['Última recolección'])) recolectadas[leerTextoCeldaInstancia_(f['ID entrega Classroom'])] = true;
   });
-  return conClassroom_(function() {
-    var cuenta = 0;
-    var pagina = '';
-    do {
-      var r = Classroom.Courses.CourseWork.StudentSubmissions.list(idClase, idTarea, { pageSize: 100, pageToken: pagina || undefined, states: ['TURNED_IN'] }) || {};
-      (r.studentSubmissions || []).forEach(function(e) { if (!recolectadas[String(e.id)]) cuenta++; });
-      pagina = r.nextPageToken || '';
-    } while (pagina);
-    return cuenta;
+  var resumen = { sinRecolectar: 0, sinEntregar: 0 };
+  entregasTarea_(idClase, idTarea).forEach(function(e) {
+    if (!e.enviada) resumen.sinEntregar++;
+    else if (!recolectadas[e.id]) resumen.sinRecolectar++;
   });
+  return resumen;
+}
+
+function contarEntregasSinRecolectar_(abierta, idClase, idTarea) {
+  return resumenEntregasTarea_(abierta, idClase, idTarea).sinRecolectar;
 }
 
 // CA20. `opciones.confirmar` acepta perder las entregas sin recolectar.
@@ -387,7 +401,7 @@ function entregasTarea_(idClase, idTarea) {
     var pagina = '';
     do {
       var r = Classroom.Courses.CourseWork.StudentSubmissions.list(idClase, idTarea, { pageSize: 100, pageToken: pagina || undefined }) || {};
-      (r.studentSubmissions || []).forEach(function(e) { lista.push({ id: String(e.id), userId: String(e.userId || ''), state: e.state }); });
+      (r.studentSubmissions || []).forEach(function(e) { lista.push({ id: String(e.id), userId: String(e.userId || ''), state: e.state, enviada: entregaEnviada_(e) }); });
       pagina = r.nextPageToken || '';
     } while (pagina);
     return lista;
@@ -445,13 +459,15 @@ function recolectarTarea(instancia, ciclo, idOperacion, pendientes) {
   var idClase = tarea['ID clase Classroom'], idTarea = tarea['ID tarea'];
   exigirProfesorClase_(idClase);
   var inicio = relojMs_();
-  var informe = { recolectadas: 0, sinCambios: 0, omitidas: 0, errores: [], pendientes: [] };
+  var informe = { recolectadas: 0, sinCambios: 0, omitidas: 0, sinEntregar: [], errores: [], pendientes: [] };
+  var identidades = identidadesTarea_(abierta, idTarea);
+  // CA23: quien no envió se cuenta y se nombra para que el director sepa a quién reclamar.
+  var omitir = function(e) { informe.omitidas++; informe.sinEntregar.push(identidades.nombres[e.userId] || e.userId || e.id); };
   var cola;
   if (pendientes) cola = pendientes.map(function(id) { return { id: id }; });
   else {
-    cola = entregasTarea_(idClase, idTarea).filter(function(e) { if (e.state === 'TURNED_IN') return true; informe.omitidas++; return false; });
+    cola = entregasTarea_(idClase, idTarea).filter(function(e) { if (e.enviada) return true; omitir(e); return false; });
   }
-  var identidades = identidadesTarea_(abierta, idTarea);
   for (var i = 0; i < cola.length; i++) {
     // Siempre avanza una entrega por llamada, aunque el reloj ya haya vencido.
     if (i > 0 && relojMs_() - inicio >= LIMITE_RECOLECCION_MS_) { informe.pendientes = cola.slice(i).map(function(e) { return e.id; }); break; }
@@ -460,10 +476,10 @@ function recolectarTarea(instancia, ciclo, idOperacion, pendientes) {
     try {
       if (!entrega.state) {
         var actual = conClassroom_(function() { return Classroom.Courses.CourseWork.StudentSubmissions.get(idClase, idTarea, entrega.id); });
-        entrega = { id: entrega.id, userId: String(actual.userId || ''), state: actual.state };
+        entrega = { id: entrega.id, userId: String(actual.userId || ''), state: actual.state, enviada: entregaEnviada_(actual) };
       }
       etiqueta = identidades.nombres[entrega.userId] || entrega.userId || entrega.id;
-      if (entrega.state !== 'TURNED_IN') { informe.omitidas++; continue; }
+      if (!entrega.enviada) { omitir(entrega); continue; }
       if (!identidades.verificadas[entrega.userId] || !identidades.asignadas[entrega.userId]) {
         etiqueta = altaEstudianteTarea_(abierta, tarea, entrega.userId) || etiqueta;
         identidades.verificadas[entrega.userId] = identidades.asignadas[entrega.userId] = true;

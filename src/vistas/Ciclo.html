@@ -43,12 +43,12 @@
         <dialog id="dialogo-cerrar-ciclo" class="dialogo-app" aria-labelledby="titulo-cerrar-ciclo" aria-describedby="aviso-cerrar-ciclo" x-data @close="$store.cicloVista.alCerrarDialogo()">
           <form method="dialog" id="form-cerrar-ciclo" @submit.prevent="$store.cicloVista.confirmar()" novalidate>
             <h2 id="titulo-cerrar-ciclo">Cerrar el ciclo <span x-text="$store.cicloVista.actual"></span></h2>
-            <p id="aviso-cerrar-ciclo"><strong>El cierre corta la recolección.</strong> Después de cerrarlo ya no podrás recolectar entregas de sus tareas. Se cancelarán las operaciones sin publicar; Classroom y los archivos no cambian. Recolecta antes las entregas pendientes.</p>
+            <p id="aviso-cerrar-ciclo"><strong>El cierre corta la recolección.</strong> Después de cerrarlo ya no podrás recolectar entregas de sus tareas. Se cancelarán las operaciones sin publicar; Classroom y los archivos no cambian: las tareas siguen abiertas allí y lo que se entregue después no llegará a Empiria. Recolecta antes las entregas pendientes.</p>
             <div id="cierre-tareas" x-show="$store.cicloVista.tareas.length">
               <p>Tareas publicadas de este ciclo:</p>
               <ul class="list-disc pl-5 text-sm">
                 <template x-for="t in $store.cicloVista.tareas" :key="t.idTarea">
-                  <li><span x-text="t.titulo"></span> <span class="text-slate-500" x-text="t.entregasSinRecolectar == null ? '(entregas sin recolectar: sin consultar)' : '(' + t.entregasSinRecolectar + ' sin recolectar)'"></span></li>
+                  <li><span x-text="t.titulo"></span> <span class="text-slate-500" x-text="t.entregasSinRecolectar == null ? '(entregas sin recolectar: sin consultar)' : '(' + t.entregasSinRecolectar + ' sin recolectar · ' + (t.entregasSinEntregar || 0) + ' sin entregar)'"></span></li>
                 </template>
               </ul>
             </div>

@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { servidorConInstancia, servidorDemo, raiz, libroCiclo, libroRaiz, carpetaCiclo } = require('./soporte.cjs');
+// El Registro del ciclo encabeza siempre el catálogo; estas pruebas miran solo Plantillas/.
+const sinBase = r => ({ ...r, plantillas: r.plantillas.filter(p => !p.base) });
 
 const mensaje = f => { try { f(); } catch (e) { return e.message; } return null; };
 const bd = (drive, id) => libroCiclo(drive, id);
@@ -25,10 +27,10 @@ test('CA9: todo endpoint público exige la instancia como primer argumento', () 
   for (const [nombre, llamar] of Object.entries(llamadas)) {
     for (const invalida of [undefined, '', 'corto', 'Z'.repeat(25)]) assert.match(String(mensaje(() => llamar(invalida))), /^INSTANCIA: /, nombre + ' con ' + invalida);
   }
-  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.length, 2);
+  assert.equal(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.length, 2);
   assert.ok(s.obtenerDatosReportes(id, 'Ciclo 2026-II').investigadores.length > 0);
   // La firma antigua (sin instancia) ya no funciona.
-  assert.match(String(mensaje(() => s.obtenerPlantillasTarea())), /^INSTANCIA: /);
+  assert.match(String(mensaje(() => sinBase(s.obtenerPlantillasTarea()))), /^INSTANCIA: /);
 });
 
 test('caché de §6: solo ok, reparar la invalida y un libro inaccesible da INSTANCIA y la borra', () => {
@@ -168,7 +170,7 @@ test('CA1/CA16: lista las hojas de Plantillas/ ordenadas, con pestañas reales (
   drive.archivos.get('BORR').papelera = true;
   drive.agregarPlantilla(drive.carpetaNueva('Sub', 'Sub_00000000000000000001'), { id: 'HIJA', nombre: 'Hija', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
   drive.archivos.get('HIJA').padre = [...drive.carpetas.values()].find(c => c.nombre === 'Sub').id;
-  const r = plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'));
+  const r = plano(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')));
   assert.equal(r.omitidas, 0);
   assert.deepEqual(r.plantillas, [
     { id: 'ALFA', nombre: 'Alfa', extension: '.gsheet', fechaSubida: '10/03/2026', numHojas: 1, hojas: ['R - Journal'], urlSheets: 'https://docs.google.com/spreadsheets/d/ALFA/edit', estado: 'disponible', cicloAsociado: null },
@@ -182,15 +184,15 @@ test('CA1: un archivo ilegible se omite y se cuenta; más de 50 da VALIDACION', 
   drive.agregarPlantilla(carpeta, { id: 'OK', nombre: 'Buena', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
   drive.agregarPlantilla(carpeta, { id: 'MAL', nombre: 'Mala', hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
   drive.libros.delete('MAL');
-  const r = plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'));
+  const r = plano(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')));
   assert.deepEqual([r.plantillas.map(p => p.id), r.omitidas], [['OK'], 1]);
   for (let i = 0; i < 50; i++) drive.agregarPlantilla(carpeta, { id: 'X' + i, nombre: 'X' + i, hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
-  assert.match(mensaje(() => s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')), /^VALIDACION: /);
+  assert.match(mensaje(() => sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'))), /^VALIDACION: /);
 });
 
 test('CA3: carpeta vacía devuelve lista vacía y el código no trae P1/P2', () => {
   const { s, id } = servidorConInstancia({ sinPlantillas: true });
-  assert.deepEqual(plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')), { plantillas: [], omitidas: 0 });
+  assert.deepEqual(plano(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'))), { plantillas: [], omitidas: 0 });
   for (const ruta of ['src/servidor/TareasServidor.gs', 'src/scripts/Tareas.html', 'src/scripts/Plantillas.html', 'src/scripts/partes/Tareas.html']) assert.doesNotMatch(fs.readFileSync(path.join(raiz, ruta), 'utf8'), /'P[12]'|sheets\.new/);
 });
 
@@ -203,14 +205,14 @@ test('CA4: crea la hoja en Plantillas/ con descripción; rechaza nombre vacío, 
   const datos = drive.archivos.get(creada.id);
   assert.equal(datos.padre, plantillasDe(drive));
   assert.equal(datos.api.getDescription(), 'Para seguimiento');
-  assert.deepEqual(plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.map(p => p.id), [creada.id]);
+  assert.deepEqual(plano(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'))).plantillas.map(p => p.id), [creada.id]);
   for (const nombre of ['', '   ', 'x'.repeat(101), 'MI PLANTILLA']) assert.match(mensaje(() => s.crearPlantillaInstancia(id, 'Ciclo 2026-II', nombre, '')), /^VALIDACION: /);
-  assert.equal(plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.length, 1);
+  assert.equal(plano(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'))).plantillas.length, 1);
 });
 
 test('CA4: sin edición responde PERMISO y no crea nada', () => {
   const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
   drive.estado.acceso = 'VIEW';
   assert.match(mensaje(() => s.crearPlantillaInstancia(id, 'Ciclo 2026-II', 'Otra', '')), /^PERMISO: solo lectura/);
-  assert.equal(plano(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')).plantillas.length, 0);
+  assert.equal(plano(sinBase(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II'))).plantillas.length, 0);
 });

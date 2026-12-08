@@ -597,12 +597,12 @@ function entregasPendientesCiclo_(abierta) {
   return leerTareasInstancia_(abierta).filas
     .filter(function(f) { return f['Estado'] === 'Completado' && f['ID tarea']; })
     .map(function(f) {
-      var cuenta = null;
+      var resumen = null;
       if (f['ID clase Classroom']) {
-        try { cuenta = contarEntregasSinRecolectar_(abierta, f['ID clase Classroom'], f['ID tarea']); }
-        catch (e) { cuenta = null; }
+        try { resumen = resumenEntregasTarea_(abierta, f['ID clase Classroom'], f['ID tarea']); }
+        catch (e) { resumen = null; }
       }
-      return { idTarea: f['ID tarea'], titulo: f['Título'], entregasSinRecolectar: cuenta };
+      return { idTarea: f['ID tarea'], titulo: f['Título'], entregasSinRecolectar: resumen && resumen.sinRecolectar, entregasSinEntregar: resumen && resumen.sinEntregar };
     });
 }
 
