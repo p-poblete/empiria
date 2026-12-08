@@ -83,6 +83,7 @@ Spec `docs/spec-flujos-reales.md`, ejecutada con `/minerva`.
 ## Fase 4 — Cierre
 
 - Revisión EG final (`minos`) + `cerbero` (auth, scopes, permisos de Drive).
+- Revisión visual con `impeccable` (crítica y pulido) de las 7 vistas y Config, a 1280 y 390 px; incluir los menores pendientes de la fase 1 (h1 pegado arriba en Reportes/Configuración, aviso cortado y pestaña partida en Reportes a 390 px).
 - Recorrido real en Apps Script con la cuenta de prueba: raíz nueva → ciclo → clase → tarea → entrega → recolección → reporte.
 - README, guía de instalación con `clasp`, documento de entrega.
 
