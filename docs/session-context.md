@@ -7,7 +7,7 @@
 - Perfil real de `obtenerDatosReportes`: servidor 3,2–5,4 s (`abrirInstanciaCiclo_` 0,5–1,6 s por abrir `SYS - Ciclos`; 15 pestañas × ~150 ms); cada `google.script.run` cuesta ~1,5 s de ida y vuelta aunque no haga nada.
 - Resultado en caliente: Reportes con datos a los ~10 s desde el clic (antes ~35 s).
 - Ronda 3: lista de ciclos en caché (`ciclosInstanciaGuardados_`, clave `EMPIRIA_CICLOS_`, la borra `olvidarInstancia_`) para lecturas, `doGet` y comparativo; escrituras, vista Ciclo y publicar leen `SYS - Ciclos`. 173/173, navegador 39/39, en /dev: `doGet` ~2 s en todas las vistas.
-- Commits en `feat/flujos-reales`: `75f7fa2` (trabajo de entrega del 10/12) y el de rendimiento. Sin push; `docs/entrega/` (PDF generados) y `docs/CONSIGNA_INSTANCIAS.*` quedan sin seguimiento.
+- Commits en `feat/flujos-reales`: `75f7fa2` (trabajo de entrega del 10/12) y `b646001` (rendimiento), con push. Despliegue nuevo @16 «Presentación 2026-12-11» (`AKfycbz0ePZinPRBj-CqTj1pvH6rUXqyPIksV8PPSyK-N1RL0i-phMezNelAPTBKnVBx_RvqvQ`, /exec); las 7 vistas cargan sin errores (3–3,6 s; Reportes con datos ~9 s; la primera tras desplegar ~10 s). @15 sin tocar. `docs/entrega/` (PDF generados) y `docs/CONSIGNA_INSTANCIAS.*` quedan sin seguimiento.
 - Siguiente posible: leer las 15 pestañas en una petición con el servicio avanzado Sheets (`Values.batchGet`; ojo: fechas llegan como número serial); catálogos dentro de `doGet` para ahorrar la llamada.
 
 # Entrega final: documentos de CU (2026-12-10)
