@@ -53,7 +53,8 @@ function configTareasRegistro_(abierta, esquema) {
 }
 
 // Copia protegida de la plantilla de Registro con las secciones elegidas (+ auxiliares). `carpeta` es opcional.
-function prepararCopiaRegistro_(config, seleccion, nombre, carpeta) {
+// `listas`: listasCapturaRegistro_.
+function prepararCopiaRegistro_(config, seleccion, nombre, carpeta, listas) {
   var secciones = seccionesRegistro_(seleccion, config.esquema);
   var conservar = secciones.principales.concat(secciones.auxiliares);
   var original = SpreadsheetApp.openById(config.plantilla);
@@ -67,12 +68,7 @@ function prepararCopiaRegistro_(config, seleccion, nombre, carpeta) {
     var libro = SpreadsheetApp.openById(copia.getId());
     libro.getSheets().forEach(function(hoja) { if (conservar.indexOf(hoja.getName()) === -1) libro.deleteSheet(hoja); });
     libro.getSheetByName('SYS - Contexto').getRange(2, 2).setValue(String(config.esquema.version));
-    ['R - Participantes', 'R - Actividades'].forEach(function(n) {
-      var hoja = libro.getSheetByName(n);
-      if (!hoja) return;
-      var opciones = seleccion.filter(function(nombre) { return n === 'R - Participantes' || ['R - Proyectos internos', 'R - Semilleros', 'R - Grupo Investigación'].indexOf(nombre) !== -1; });
-      hoja.getRange(2, 2, hoja.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(opciones, true).setAllowInvalid(false).build());
-    });
+    aplicarReglasCapturaRegistro_(libro, secciones, config.esquema, listas || {});
     protegerLibroConfig_(config, libro);
     SpreadsheetApp.flush();
     return { idPlantillaTarea: copia.getId(), secciones: secciones, version: config.esquema.version, publicado: false };
@@ -113,7 +109,8 @@ function contextoEntregaRegistro_(abierta, idClase, idTarea, idEntrega, permitir
   var idArchivo = String(archivos[0].driveFile.id);
   if ([config.bd, config.plantilla, String(asignaciones[0]['ID plantilla'])].indexOf(idArchivo) !== -1) errorRegistro_('ARCHIVO_NO_INDIVIDUAL');
   return { instancia: config.instancia, bd: bd, idClase: String(idClase), idTarea: String(idTarea), idEntrega: String(idEntrega), idArchivo: idArchivo,
-    idPersona: String(personas[0]['ID investigador Empiria']), idUsuario: String(entrega.userId), estadoEntrega: entrega.state, ciclo: asignaciones[0]['Ciclo de asignación'], seleccion: principales, esquema: config.esquema };
+    idPersona: String(personas[0]['ID investigador Empiria']), idUsuario: String(entrega.userId), estadoEntrega: entrega.state, ciclo: asignaciones[0]['Ciclo de asignación'], seleccion: principales, esquema: config.esquema,
+    idPlantillaTarea: String(asignaciones[0]['ID plantilla']), listas: listasCapturaRegistro_(abierta) };
 }
 
 function vincularArchivoEntregaRegistro_(contexto) {
@@ -132,7 +129,7 @@ function leerCapturaRegistro_(libro, seleccion, esquema) {
   var instantanea = {};
   nombres.forEach(function(nombre) {
     var hoja = libro.getSheetByName(nombre);
-    if (!hoja) errorRegistro_('SECCION_ASIGNADA_AUSENTE');
+    if (!hoja) errorRegistro_('SECCION_ASIGNADA_AUSENTE', nombre);
     var contrato = contratoSeccionRegistro_(nombre, esquema);
     if (hoja.getLastRow() > 2000) errorRegistro_('LIMITE_FILAS');
     if (hoja.getLastColumn() > contrato.columnas.length) errorRegistro_('COLUMNAS_AÑADIDAS');
@@ -141,7 +138,7 @@ function leerCapturaRegistro_(libro, seleccion, esquema) {
     var filas = rango.getValues();
     var encabezados = filas.shift();
     if (nombre === 'R - Participantes' || nombre === 'R - Actividades') filas.forEach(function(f) {
-      f[2] = String(f[2] || '').split(' · ')[0];
+      if (/^REG-/.test(f[2])) f[2] = String(f[2]).split(' · ')[0];
       if (nombre === 'R - Participantes') f[3] = String(f[3] || '').split(' · ')[0];
     });
     instantanea[nombre] = { encabezados: encabezados, filas: filas };

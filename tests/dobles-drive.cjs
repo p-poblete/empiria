@@ -87,6 +87,7 @@ function crearDrive(opciones = {}) {
           getFormulas: () => Array.from({ length: nf }, () => Array(nc).fill('')),
           setValue(v) { return r.setValues([[v]]); },
           setNumberFormat(x) { h.formatos.push(x); h.formatosColumna.push([c, x]); return r; }, setFontWeight() { return r; },
+          setNote(t) { (h.notas ||= {})[c] = t; return r; }, setBackground() { return r; }, setFormula(t) { (h.formulas ||= {})[c] = t; return r; },
           setDataValidation(v) { v.columna = c; h.validaciones.push(v); return r; }
         };
         return r;
@@ -126,7 +127,7 @@ function crearDrive(opciones = {}) {
     flush() {},
     ProtectionType: { SHEET: 'SHEET', RANGE: 'RANGE' },
     openById(id) { if (!libros.has(id)) throw new Error('No encontrado'); return libros.get(id).api; },
-    newDataValidation: () => { const v = { lista: null, tipo: null }; const b = { requireValueInList(l) { v.lista = l; v.tipo = 'lista'; return b; }, requireDate() { v.tipo = 'fecha'; return b; }, requireNumberBetween() { v.tipo = 'numero'; return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
+    newDataValidation: () => { const v = { lista: null, tipo: null }; const b = { requireValueInList(l) { v.lista = l; v.tipo = 'lista'; return b; }, requireDate() { v.tipo = 'fecha'; return b; }, requireNumberBetween() { v.tipo = 'numero'; return b; }, requireNumberGreaterThanOrEqualTo() { v.tipo = 'numero'; return b; }, requireDateBetween() { v.tipo = 'fecha'; return b; }, requireTextIsUrl() { v.tipo = 'url'; return b; }, requireTextIsEmail() { v.tipo = 'correo'; return b; }, requireValueInRange() { v.tipo = 'rango'; return b; }, setHelpText() { return b; }, setAllowInvalid() { return b; }, build: () => v }; return b; }
   };
   return {
     DriveApp, SpreadsheetApp, MimeType: { GOOGLE_SHEETS: HOJAS }, // `estado.correo` fija la cuenta de la sesión; `estado.propietario`, el dueño de las carpetas.

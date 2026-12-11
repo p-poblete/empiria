@@ -28,7 +28,27 @@ function parametroDesdeFila_(fila) {
 function leerParametrosInstancia_(instancia) {
   var hoja = hojaConfiguracionInstancia_(instancia, 'CFG - Parámetros', COLUMNAS_CFG_PARAMETROS_);
   var lectura = filasConfiguracion_(hoja, COLUMNAS_CFG_PARAMETROS_);
-  return { tabla: lectura.tabla, filas: lectura.filas, parametros: lectura.filas.map(parametroDesdeFila_) };
+  var parametros = lectura.filas.map(parametroDesdeFila_);
+  PARAMETROS_PREDETERMINADOS_.forEach(function(p) {
+    if (!parametros.some(function(x) { return x.codigo === p[0]; })) parametros.push(parametroDesdeFila_(p));
+  });
+  return { tabla: lectura.tabla, filas: lectura.filas, parametros: parametros };
+}
+
+// Mensaje de error de un valor, o '' si vale. Los códigos que la app no usa admiten cualquier texto.
+function problemaParametro_(codigo, valor) {
+  if (codigo === 'HORA_ENTREGA' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(valor)) return 'la hora debe tener la forma HH:MM, p. ej. 23:59.';
+  if (codigo === 'MAX_PLANTILLAS' && !(/^\d{1,3}$/.test(valor) && Number(valor) >= 1 && Number(valor) <= 200)) return 'el máximo debe ser un número entero de 1 a 200.';
+  return '';
+}
+
+// Valor vigente de un parámetro predeterminado; si la hoja no se puede leer o su valor no vale, el predeterminado.
+function valorParametro_(instancia, codigo) {
+  var defecto = PARAMETROS_PREDETERMINADOS_.find(function(p) { return p[0] === codigo; })[1];
+  try {
+    var valor = leerParametrosInstancia_(instancia).parametros.find(function(p) { return p.codigo === codigo; }).valor;
+    return problemaParametro_(codigo, valor) ? defecto : valor;
+  } catch (e) { return defecto; }
 }
 
 function leerCatalogosInstancia_(instancia) {
@@ -77,7 +97,16 @@ function actualizarParametroSistema(instancia, codigo, valor) {
   if (indice === -1) throw new Error('VALIDACION: el parámetro ' + codigo + ' no existe.');
   var parametro = lectura.parametros[indice];
   if (!parametro.editable) throw new Error('VALIDACION: el parámetro ' + codigo + ' no es editable.');
-  lectura.tabla.hoja.getRange(lectura.filas[indice]._fila, lectura.tabla.encabezados.indexOf('Valor') + 1).setNumberFormat('@').setValue(textoCeldaInstancia_(valor));
+  var problema = problemaParametro_(codigo, valor);
+  if (problema) throw new Error('VALIDACION: ' + problema);
+  var fila = lectura.filas[indice] && lectura.filas[indice]._fila;
+  if (!fila) {
+    var p = PARAMETROS_PREDETERMINADOS_.find(function(x) { return x[0] === codigo; });
+    var nueva = {};
+    COLUMNAS_CFG_PARAMETROS_.forEach(function(c, i) { nueva[c] = c === 'Valor' ? '' : p[i]; });
+    fila = escribirFilaTablaInstancia_(lectura.tabla, nueva);
+  }
+  lectura.tabla.hoja.getRange(fila, lectura.tabla.encabezados.indexOf('Valor') + 1).setNumberFormat('@').setValue(textoCeldaInstancia_(valor));
   parametro.valor = valor;
   return parametro;
 }

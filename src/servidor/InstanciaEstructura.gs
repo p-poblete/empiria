@@ -5,6 +5,12 @@ var COLUMNAS_SYS_INSTANCIA_ = ['Clave', 'Valor'];
 var COLUMNAS_SYS_TAREAS_ = ['ID operación', 'ID tarea', 'Ciclo', 'ID clase Classroom', 'Título', 'Descripción', 'ID plantilla', 'Hoja inicial', 'Hoja final', 'Fecha límite', 'Estado', 'Fecha registro', 'Enlace Classroom'];
 var COLUMNAS_SYS_CLASES_ = ['ID clase Classroom', 'Nombre', 'Sección', 'Enlace', 'Estado', 'Fecha vínculo'];
 var COLUMNAS_CFG_PARAMETROS_ = ['Código', 'Valor', 'Tipo', 'Grupo', 'Caso de uso', 'Descripción', 'Editable'];
+// Parámetros que la app usa. Una instancia anterior sin estas filas los muestra con su valor predeterminado.
+var PARAMETROS_PREDETERMINADOS_ = [
+  ['HORA_ENTREGA', '23:59', 'HORA', 'Tareas', 'CU-002', 'Hora de entrega propuesta al crear una tarea (HH:MM, 24 horas).', 'Sí'],
+  ['INSTRUCCIONES_TAREA', 'Completa las hojas asignadas de tu copia y pulsa Entregar en Classroom.', 'TEXTO', 'Tareas', 'CU-002', 'Instrucciones propuestas al crear una tarea.', 'Sí'],
+  ['MAX_PLANTILLAS', '50', 'NUMERO', 'Plantillas', 'CU-003', 'Máximo de libros en la carpeta Plantillas del ciclo (1 a 200).', 'Sí']
+];
 var COLUMNAS_CFG_CATALOGOS_ = ['Catálogo', 'ID', 'Descripción', 'Extra (JSON)'];
 var COLUMNAS_SYS_USUARIOS_ = ['Correo', 'Rol', 'Nombre', 'Activo'];
 var COLUMNAS_SYS_CICLOS_ = ['ID ciclo', 'Nombre', 'Estado', 'Fecha inicio', 'Fecha fin', 'ID carpeta', 'ID base de datos', 'ID registro', 'ID carpeta plantillas', 'ID carpeta consolidados', 'Versión esquema', 'Fecha apertura', 'Fecha cierre'];
@@ -22,7 +28,7 @@ function encabezadosDestinoInstancia_(clave, columnasContrato, desdeNegocio, has
 // Libro Empiria_Instancia de la raíz (CA7). SYS - Usuarios se siembra solo al crear la raíz.
 function pestanasRaizInstancia_() {
   return [
-    { nombre: 'CFG - Parámetros', columnas: COLUMNAS_CFG_PARAMETROS_, texto: true },
+    { nombre: 'CFG - Parámetros', columnas: COLUMNAS_CFG_PARAMETROS_, filas: PARAMETROS_PREDETERMINADOS_, texto: true },
     { nombre: 'CFG - Catálogos', columnas: COLUMNAS_CFG_CATALOGOS_, filas: filasCatalogosInstancia_(), texto: true },
     { nombre: 'SYS - Instancia', columnas: COLUMNAS_SYS_INSTANCIA_, oculta: true, texto: true },
     { nombre: 'SYS - Usuarios', columnas: COLUMNAS_SYS_USUARIOS_, oculta: true, texto: true },
@@ -54,7 +60,9 @@ function pestanasCicloInstancia_(esquema, descripciones) {
 
   registro.push({ nombre: 'LEER PRIMERO', columnas: ['Instrucciones'], filas: [
     ['Complete solo las pestañas «R - …» que le hayan asignado, a partir de la segunda fila.'],
-    ['No cambie los encabezados ni las columnas ocultas, y no añada columnas.']
+    ['No cambie los encabezados ni las columnas ocultas, y no añada columnas.'],
+    ['No renombre ni borre pestañas. Use las listas desplegables y pase el cursor por el encabezado para ver qué se espera; los encabezados amarillos son obligatorios.'],
+    ['En Participantes y Actividades, elija por su nombre un registro que ya haya escrito en su sección.']
   ] });
   esquema.auxiliares.forEach(function(a) {
     if (a.title !== 'SYS - Contexto') return;

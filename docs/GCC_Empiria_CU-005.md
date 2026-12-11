@@ -1,34 +1,29 @@
-# **SIS-INVESTIGACIÓN**
-
-# **CU-005: Generar reporte de seguimiento de investigación**
-
-# **Caso de Uso: Generar reporte de seguimiento de investigación**
+# CU-005: Generar reporte de seguimiento de investigación
 
 ## **1\. Datos generales del caso de uso**
 
-### 
 
 ### **1.1. Breve descripción**
 
-El Director de Investigación accede al módulo Reportes de Empiria y consulta la información académica y de seguimiento de investigación correspondiente al ciclo seleccionado. El sistema permite realizar dos modalidades de consulta: Reporte por Investigador y Reporte por Carrera y Línea de Investigación. En ambas modalidades presenta la información registrada, genera indicadores y gráficos, habilita la exploración de publicaciones, proyectos y eventos, y permite descargar resultados o abrir el consolidado asociado en Google Sheets. Las operaciones de consulta no modifican la información de origen.
+El Director de Investigación accede al módulo Reportes de Empiria y consulta la información académica y de seguimiento de investigación correspondiente al ciclo seleccionado. El sistema ofrece tres modalidades de consulta: Reporte por Investigador, Reporte por Carrera y Línea de Investigación, y Comparativo entre ciclos. En las dos primeras presenta la información registrada, genera indicadores y gráficos, habilita la exploración de publicaciones, proyectos y eventos, y permite descargar resultados o abrir el consolidado asociado en Google Sheets. Las operaciones de consulta no modifican la información de origen.
 
-El flujo básico comprende el acceso, la carga de datos y la elección del tipo de reporte. Las dos modalidades de consulta se desarrollan como flujos alternativos principales (FA-001 y FA-002) que se incorporan en un mismo punto del flujo básico. Las acciones comunes —filtros de registros, detalles, gráficos, exportación y consolidado— se describen como flujos alternativos reutilizables, invocados desde cualquiera de las dos consultas cuando corresponda.
+El flujo básico comprende el acceso, la carga de datos y la elección del tipo de reporte. Las tres modalidades de consulta se desarrollan como flujos alternativos principales (FA-001, FA-002 y FA-021) que se incorporan en un mismo punto del flujo básico. Las acciones comunes —filtros de registros, detalles, gráficos, exportación y consolidado— se describen como flujos alternativos reutilizables, invocados desde las dos primeras modalidades cuando corresponda.
 
 ### **1.2. Actores y participantes**
 
 | Actor o participante | Responsabilidad |
 | :---- | :---- |
 | Director de Investigación | Usuario principal que accede a la plataforma Empiria con su cuenta institucional, selecciona el módulo de Reporte, configura ciclo y modalidad de consulta, aplica filtros, revisa indicadores, examina evidencias y solicita descargas. |
+| Lector | Cuenta con el rol «lector» en la instancia. Realiza las mismas consultas que el Director, pero no puede crear el consolidado. |
 | Sistema | Plataforma web Empiria (HTML \+ Google Apps Script) que valida el acceso, obtiene y prepara los registros, calcula indicadores, controla los filtros y genera las salidas de consulta. |
 
 ### **1.3. Precondiciones**
 
-### 
 
 | PRECONDICIÓN |
 | :---- |
 | 1\. La base de datos del sistema está disponible. |
-| 2\. El Director posee una sesión válida y autorización para consultar información de investigación. |
+| 2\. La persona tiene una sesión de Google iniciada y el rol «director» o «lector» en la instancia (CU-000). |
 | 3\. El sistema conoce el ciclo seleccionado; puede estar activo o cerrado. Los ciclos cerrados son consultables en modo de solo lectura. |
 | 4\. Los investigadores disponibles tienen un identificador único (id) y nombre (nombre). Sus colecciones de publicaciones, proyectos, eventos y entregas son conjuntos válidos, incluso cuando están vacíos. |
 | 5\. Para atribuir una contribución a una persona, su relación con el investigador es verificable; para agrupar instituciones se dispone también del identificador de cada contribución. |
@@ -39,12 +34,12 @@ El flujo básico comprende el acceso, la carga de datos y la elección del tipo 
 | Término | Definición operativa |
 | :---- | :---- |
 | Ciclo seleccionado | Contexto académico vigente en la cabecera; se usa al consultar y exportar. |
-| Periodo | Consulta de un semestre/ciclo o de todos los ciclos del año seleccionado. |
+| Periodo | Ciclo o conjunto de ciclos que abarca la consulta; las opciones dependen de la modalidad. |
 | Filtros generales | Criterios que delimitan investigadores, carrera, línea y periodo. |
 | Filtros específicos | Criterios aplicados a la colección de publicaciones, proyectos o eventos. |
-| Contribución | Publicación, proyecto o evento asociado a uno o más investigadores. |
+| Contribución | Publicación, proyecto o evento asociado al investigador que lo registró. |
 | Registro único | Contribución contada una sola vez por su identificador, aun cuando tenga varios participantes. |
-| Participación | Relación entre un investigador y una contribución; una contribución puede producir varias participaciones. |
+| Participación | Relación entre un investigador y una contribución; en los datos actuales, cada registro se atribuye a quien lo entregó. |
 | Entrega | Respuesta de un investigador a una actividad de seguimiento. |
 | H-index del medio | Índice informado para la revista o conferencia, distinto del H-index personal del investigador. |
 | RENACYT | Registro y clasificación de investigadores correspondiente a CONCYTEC. |
@@ -58,17 +53,16 @@ El flujo básico comprende el acceso, la carga de datos y la elección del tipo 
 - CTI Vitae: acceso externo a perfiles registrados.  
 - Navegador: descarga de HTML, CSV y JSON, e impresión o guardado como PDF.
 
-### 
 
 ### **1.6. Alcance y exclusiones**
 
-Este caso de uso abarca la consulta individual y agregada, filtros, indicadores, gráficos, comparativas, acceso a evidencias, descargas y apertura del consolidado. Quedan fuera del alcance de este caso de uso:
+Este caso de uso abarca la consulta individual y agregada, el comparativo entre ciclos, filtros, indicadores, gráficos, comparativas, acceso a evidencias, descargas y apertura del consolidado. Quedan fuera del alcance de este caso de uso:
 
-- La navegación general por la plataforma y el inicio de sesión. Corresponde a CU-000.  
+- La configuración de la instancia y el acceso a la plataforma. Corresponde a CU-000.  
 - La gestión de ciclos académicos (crear, activar, cerrar). Corresponde a CU-001.  
 - La creación y configuración de actividades. Corresponde a CU-002.  
-- La administración y validación de plantillas base. Corresponde a CU-003.  
-- La gestión, seguimiento y revisión de entregas. Corresponde a CU-004.
+- La administración de plantillas base. Corresponde a CU-003.  
+- La recolección de entregas. Corresponde a CU-004.
 
 ## **2\. Flujo de eventos**
 
@@ -76,12 +70,12 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 
 | ACTOR (Director de Investigación) | SISTEMA |
 | :---- | :---- |
-| 1\. Accede a Empiria con su cuenta institucional. |  |
-|  | 2\. Válida la sesión y los permisos de consulta. |
-|  | 3\. Comprueba el repositorio, obtiene el ciclo seleccionado y recupera la información de investigadores y contribuciones. |
+| 1\. Accede a la instancia de Empiria con su cuenta de Google. |  |
+|  | 2\. Comprueba la cuenta de Google y su rol en la instancia. |
+|  | 3\. Valida la instancia, obtiene el ciclo seleccionado y presenta Inicio. |
 | 4\. Selecciona Reportes en la navegación. |  |
-|  | 5\. Presenta las pestañas Por investigador y Por carrera y línea de investigación, los Filtros generales, Descargar y Abrir consolidado en Sheets. |
-| 6\. Selecciona una modalidad. | 7\. Ejecuta FA-001 (investigador) o FA-002 (carrera y línea); presenta la consulta resultante. |
+|  | 5\. Recupera los investigadores y contribuciones del ciclo y presenta las pestañas Por investigador, Por carrera y línea de investigación y Comparativo entre ciclos, con Filtros generales, Descargar y Abrir consolidado en Sheets. |
+| 6\. Selecciona una modalidad. | 7\. Ejecuta FA-001 (investigador), FA-002 (carrera y línea) o FA-021 (comparativo); presenta la consulta resultante. |
 | 8\. Examina la información y, si lo necesita, filtra, abre detalles, explora gráficos, descarga o consulta el consolidado. |  |
 |  | 9\. Ejecuta las operaciones comunes FA-003 a FA-007, conserva el contexto y actualiza únicamente las secciones afectadas. |
 | 10\. Finaliza la consulta o cambia de módulo. |  |
@@ -140,7 +134,7 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 | ACTOR | SISTEMA |
 | :---- | :---- |
 | 1\. Durante el paso 8 del Flujo Básico, el Director abre los detalles de una publicación, proyecto o evento. |  |
-|  | 2\. Muestra los campos adicionales, participantes y evidencias registrados; en proyectos incluye actividades y documentos de control cuando existen. |
+|  | 2\. Muestra los campos adicionales, los investigadores y las evidencias registrados. |
 | 3\. Selecciona un enlace de evidencia autorizado. |  |
 |  | 4\. Abre el recurso externo sin alterar los datos del registro. |
 | 5\. Cierra el detalle. |  |
@@ -175,25 +169,25 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 | :---- | :---- |
 | 1\. Durante el paso 8 del Flujo Básico, el Director pulsa «Abrir consolidado en Sheets». |  |
 |  | 2\. Localiza el archivo del ciclo seleccionado y verifica permisos. |
-|  | 3\. Si no existe, lo crea y registra su identificador para evitar duplicados; incorpora datos y permisos de consulta. |
+|  | 3\. Si no existe y la cuenta es del Director, lo crea en la carpeta Consolidados con el resumen por investigador. Si ya existe, lo reutiliza sin actualizarlo. |
 |  | 4\. Abre la URL autorizada en otra pestaña. |
 | 5\. Consulta el consolidado. |  |
 |  | 6\. El sistema conserva la sesión de Empiria. El flujo retorna al paso 8 del Flujo Básico. |
 
-#### *2.2.8 FA-008: Sesión inválida o expirada*
+#### *2.2.8 FA-008: Sin acceso o sesión de Google expirada*
 
 | ACTOR | SISTEMA |
 | :---- | :---- |
-|  | 1\. Durante el paso 2 del Flujo Básico o durante una operación protegida, el sistema detecta que la sesión no es válida o ha expirado. |
-|  | 2\. Bloquea la consulta protegida y solicita autenticación. |
-| 3\. Inicia sesión nuevamente. |  |
-|  | 4\. El flujo retorna al paso 2 del Flujo Básico después de una nueva autenticación. |
+|  | 1\. Durante el paso 2 del Flujo Básico, si la cuenta no tiene rol en la instancia, muestra «Acceso denegado» y el caso de uso termina. |
+|  | 2\. Durante una operación posterior, si Google ya no autoriza la cuenta, informa el fallo y solicita recargar la página o reintentar. |
+| 3\. Recarga la página e inicia sesión en Google si se le solicita. |  |
+|  | 4\. El flujo retorna al paso 1 del Flujo Básico. |
 
 #### *2.2.9 FA-009: No existen investigadores compatibles*
 
 | ACTOR | SISTEMA |
 | :---- | :---- |
-|  | 1\. Durante el paso 3 del Flujo Básico o al aplicar los filtros de FA-001 o FA-002, el sistema no encuentra investigadores compatibles. |
+|  | 1\. Durante el paso 5 del Flujo Básico o al aplicar los filtros de FA-001 o FA-002, el sistema no encuentra investigadores compatibles. |
 |  | 2\. Presenta Sin opciones disponibles, deshabilita el selector individual y muestra valores vacíos y conteos de cero. |
 | 3\. Ajusta los filtros. |  |
 |  | 4\. El sistema recalcula los resultados. El flujo retorna a FA-001 o FA-002, según la modalidad seleccionada. |
@@ -220,19 +214,19 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 
 | ACTOR | SISTEMA |
 | :---- | :---- |
-|  | 1\. Durante el paso 3 del Flujo Básico, el sistema detecta investigadores sin identificador o nombre, o colecciones con estructura inválida. |
-|  | 2\. Detiene la carga y muestra No se pudieron cargar los reportes. |
-| 3\. Pulsa Reintentar. |  |
-|  | 4\. El flujo retorna al paso 3 del Flujo Básico para intentar nuevamente la carga de datos. |
+|  | 1\. Durante el paso 5 del Flujo Básico, el sistema detecta una pestaña ausente o con encabezados alterados, investigadores sin identificador o nombre, o colecciones inválidas. |
+|  | 2\. Detiene la carga y muestra «La estructura de los datos del repositorio es inválida. Verifique el origen e intente nuevamente.». |
+| 3\. Pulsa «Reintentar carga». |  |
+|  | 4\. El flujo retorna al paso 5 del Flujo Básico para intentar nuevamente la carga de datos. |
 
 #### *2.2.13 FA-013: Repositorio o servicio no disponible*
 
 | ACTOR | SISTEMA |
 | :---- | :---- |
-|  | 1\. Durante el paso 3 del Flujo Básico, el sistema detecta un error de conexión con la fuente de datos. |
-|  | 2\. Muestra un error de disponibilidad y no presenta cifras parciales como consolidadas. |
-| 3\. Pulsa Reintentar. |  |
-|  | 4\. El flujo retorna al paso 3 del Flujo Básico si la conexión se restablece; de lo contrario, el caso de uso termina sin resultados. |
+|  | 1\. Durante el paso 5 del Flujo Básico, el sistema detecta un error de conexión con la fuente de datos. |
+|  | 2\. Muestra «No se pudieron cargar los reportes.» con el motivo y no presenta cifras parciales. |
+| 3\. Pulsa «Reintentar carga». |  |
+|  | 4\. El flujo retorna al paso 5 del Flujo Básico si la conexión se restablece; de lo contrario, el caso de uso termina sin resultados. |
 
 #### *2.2.14 FA-014: Filtros sin coincidencias*
 
@@ -266,7 +260,7 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 | ACTOR | SISTEMA |
 | :---- | :---- |
 |  | 1\. Durante la apertura del consolidado en FA-007, el sistema detecta un error de permisos, cuota o conexión con Google Sheets o Drive. |
-|  | 2\. Registra la incidencia y comprueba si ya existe un archivo antes de reintentar. |
+|  | 2\. Informa del error. Al reintentar, comprueba primero si el archivo ya existe. |
 | 3\. Solicita reintento o regresa a Reportes. |  |
 |  | 4\. El flujo retorna a FA-007 cuando el Director reintenta o al paso 8 del Flujo Básico si abandona la apertura del consolidado. |
 
@@ -297,16 +291,27 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 | 3\. Abre nuevamente el diálogo. |  |
 |  | 4\. El sistema muestra los valores vigentes. El flujo retorna a FA-003 o FA-005, según el diálogo de origen. |
 
+#### *2.2.21 FA-021: Consultar el comparativo entre ciclos*
+
+| ACTOR | SISTEMA |
+| :---- | :---- |
+| 1\. Durante el paso 6 del Flujo Básico, selecciona «Comparativo entre ciclos». |  |
+|  | 2\. Recorre las bases de datos de todos los ciclos de la instancia. |
+|  | 3\. Presenta, por ciclo, la cantidad de filas de cada tabla y de investigadores verificados, con sus totales. |
+|  | 4\. Si un dato no se puede leer, muestra «—»; si falla un ciclo, indica el error y conserva los demás. |
+| 5\. Revisa la comparación. Si la carga completa falla, pulsa «Reintentar carga». |  |
+|  | 6\. El flujo retorna al paso 8 del Flujo Básico. |
+
 ## **3\. Reglas de negocio y criterios de aceptación**
 
 | ID | Regla / criterio verificable |
 | ----- | ----- |
 | RN-005-01 | El periodo de consulta se determina por el campo ciclo, no por la fecha de publicación. |
-| RN-005-02 | Las contribuciones compartidas se cuentan una vez por ID en totales únicos; las participaciones se cuentan por investigador. |
+| RN-005-02 | Cada contribución se cuenta una vez por ID y se atribuye al investigador que la entregó; los registros dados de baja se excluyen. |
 | RN-005-03 | Los rankings comparan investigadores, carreras o líneas bajo el mismo periodo y criterios. |
 | RN-005-04 | Una publicación registrada no equivale necesariamente a publicada; un proyecto aprobado no es finalizado. |
 | RN-005-05 | Las sumas monetarias utilizan montos válidos y preservan la diferencia entre cero registrado y dato ausente. |
-| RN-005-06 | El avance declarado del proyecto no se confunde con la ejecución calculada a partir de importes. |
+| RN-005-06 | El porcentaje de ejecución se calcula solo con los proyectos que registran presupuesto y monto ejecutado. |
 | RN-005-07 | Los promedios y porcentajes sin denominador muestran No registrado. |
 | RN-005-08 | Los filtros generales, de colección, de tabla y de gráfico respetan su alcance definido. |
 | RN-005-09 | La existencia de un enlace de evidencia no certifica su contenido o validez. |
@@ -320,7 +325,7 @@ Este caso de uso abarca la consulta individual y agregada, filtros, indicadores,
 
 | Elemento | Descripción y regla |
 | :---- | :---- |
-| Panel Reportes | Pestañas individual y carrera/línea, botón Filtros generales, Descargar y Abrir consolidado en Sheets. |
+| Panel Reportes | Pestañas individual, carrera/línea y comparativo entre ciclos, botón Filtros generales, Descargar y Abrir consolidado en Sheets. |
 | Filtros generales | Se aplican a investigadores y contexto temporal; no equivalen a filtros internos de las contribuciones. |
 | Dedicación y Ficha | Secciones informativas sin filtros internos de categoría, RENACYT o dedicación. |
 | Resumen individual | Cinco indicadores fijos correspondientes al investigador y periodo/línea seleccionados. |
@@ -373,7 +378,7 @@ Reglas de cálculo: dividir solo si el denominador es mayor que cero. Si faltan 
 | Disponibilidad semanal | Registrado y contextual | dias | — |
 | Grupo y nivel RENACYT | Registrado y contextual | renacytGrupo, renacytNivel | — |
 | Grupo de investigación y semillero | Registrado y vinculado | grupos, semilleros | — |
-| Ciclo y periodo | Contextual | Selector global, ciclo | Semestre: ciclo exacto; año: mismo año del ciclo. |
+| Ciclo y periodo | Contextual | Selector global, ciclo | Por investigador: semestre (ciclo exacto) o año. Por carrera y línea: ciclo seleccionado o todos los ciclos registrados. |
 
 Los filtros de atributos personales permiten seleccionar investigadores; no se repiten dentro de las secciones Ficha y Dedicación.
 
@@ -384,7 +389,7 @@ Los filtros de atributos personales permiten seleccionar investigadores; no se r
 | Días disponibles | Registrado y derivado | dias | Resaltar día si está en dias. |
 | Tipo de dedicación | Registrado | dedicacion | — |
 | Categoría docente | Registrado | categoria | — |
-| Nombre, ID, DNI y correo | Registrado | nombre, id, dni, correo | — |
+| Nombre, ID y correo | Registrado | nombre, id, correo | El DNI no se consulta en los reportes; se muestra sin dato. |
 | Carrera y líneas | Registrado y derivado | carrera, lineas | Líneas sin vacíos ni duplicados. |
 | Código, grupo y nivel RENACYT | Registrado | renacytCodigo, renacytGrupo, renacytNivel | — |
 | Perfil CTI Vitae | Registrado | ctivitaeUrl | — |
@@ -398,7 +403,7 @@ Los filtros de atributos personales permiten seleccionar investigadores; no se r
 | Publicaciones Q1–Q2 | Agregado | publicaciones.cuartil | contar(cuartil \= Q1 o Q2) |
 | Publicaciones Scopus/WoS | Agregado | publicaciones.indexacion | contar(indexación con Scopus o WoS) |
 | Entregas completadas / total | Agregado | entregas.estado | entregasCompletadas / totalEntregas como cantidades. |
-| Posición general | Agregado | RENACYT y contribuciones de todos | 1 \+ investigadoresConMejorClasificacion |
+| Posición en el ranking general | Agregado | RENACYT y contribuciones de todos | 1 \+ investigadoresConMejorClasificacion |
 | H-index medio de medios | Agregado | publicaciones.hIndex | suma(indicesValidos) / contar(indicesValidos) |
 | Velocímetro de H-index | Derivado | H-index de medios comparables | 100 × hIndexMedio / hIndexMaximo |
 | Proyectos por estado | Agregado | proyectos.estado | contar(proyectos de cada estado) |
@@ -412,7 +417,7 @@ Publicaciones
 | Dato | Naturaleza | Fuente | Fórmula (si aplica) |
 | :---- | :---- | :---- | :---- |
 | Título, tipo y revista/evento | Registrado | titulo, tipo, evento | — |
-| Autores | Vinculado | Relación publicación–investigador | — |
+| Autores | Vinculado | Relación publicación–investigador | Investigador que registró la publicación. |
 | Indexación y estado | Registrado | indexacion, estado | — |
 | Calidad: cuartil/ranking | Derivado | cuartil, rankingConferencia, ranking | Primer valor disponible. |
 | H-index del medio | Registrado | hIndex | — |
@@ -426,12 +431,11 @@ Proyectos
 | :---- | :---- | :---- | :---- |
 | Código y título | Registrado y derivado | codigo, numeroProyecto, titulo | Código: primer valor disponible. |
 | Tipo y financiación | Registrado | tipoProyecto, tipo | — |
-| Rol, estado y línea | Registrado | rol, estado, linea | — |
+| Estado y línea | Registrado | estado, linea | — |
 | Fechas de inicio y fin | Registrado | fechaInicio, fechaFin | — |
 | Presupuesto y ejecutado | Registrado | presupuesto, ejecutado | — |
-| Avance declarado | Registrado | avance | No se calcula desde el presupuesto. |
 | Financiador, área y objetivos | Registrado | financiador, area, objetivos | — |
-| Participantes y actividades | Vinculado | Relaciones y actividades del proyecto | — |
+| Investigador | Vinculado | Relación proyecto–investigador | Investigador que registró el proyecto. |
 | Evidencia y resultados | Registrado | urlEvidencia, resultados | — |
 
 Eventos
@@ -440,9 +444,9 @@ Eventos
 | :---- | :---- | :---- | :---- |
 | Nombre, tipo y rol | Registrado | titulo, tipo, rol | — |
 | Modalidad y estado | Registrado | modalidad, estado | — |
-| Fecha, ciclo y línea | Registrado | fecha, ciclo, linea | — |
+| Fecha y ciclo | Registrado | fecha, ciclo | — |
 | Ubicación | Derivado | pais, ciudad, lugar | País \+ ciudad; si faltan, lugar. |
-| Participantes | Vinculado | Relación evento–investigador | — |
+| Investigador | Vinculado | Relación evento–investigador | Investigador que registró el evento. |
 | Evidencia y detalle | Registrado | urlEvidencia, urlEvento, descripcion | — |
 
 ### **4.7 Diccionario de datos — Reporte por carrera y línea**
@@ -451,14 +455,14 @@ Indicadores principales
 
 | Dato | Naturaleza | Fuente | Fórmula (si aplica) |
 | :---- | :---- | :---- | :---- |
-| Investigadores incluidos | Agregado | Investigadores filtrados | contar(investigadoresSeleccionados) |
+| Investigadores activos | Agregado | Investigadores filtrados | contar(investigadoresSeleccionados) |
 | Investigadores RENACYT y porcentaje | Agregado | renacytNivel | 100 × investigadoresRenacyt / totalInvestigadores |
 | Publicaciones totales | Agregado | Publicaciones únicas | contar(publicacionesUnicas) |
 | Publicaciones Q1–Q2 | Agregado | cuartil o ranking reconocido | contar(publicaciones Q1 o Q2) |
 | Proyectos activos | Agregado | proyectos.estado | contar(apro­bados o en desarrollo/ejecución) |
 | Financiamiento total | Agregado | proyectos.presupuesto | suma(presupuestosValidos) |
 | Eventos realizados | Agregado | eventos.estado, participantes | suma(participaciones en eventos realizados) |
-| Productividad media | Agregado | Publicaciones e investigadores | publicacionesTotales / totalInvestigadores |
+| Productividad promedio | Agregado | Publicaciones e investigadores | publicacionesTotales / totalInvestigadores |
 
 Producción científica
 
@@ -500,7 +504,7 @@ Eventos académicos
 | Total de participaciones | Agregado | Eventos y participantes | suma(participantesPorEvento) |
 | Eventos realizados por ciclo | Agregado | Eventos únicos, estado, ciclo | Contar realizados por ciclo. |
 | Por tipo, rol y modalidad | Agregado | tipo, rol, modalidad | Conteo por grupo. |
-| Nacionales / internacionales | Agregado | ambito, alcance | Conteo por ámbito registrado. |
+| Nacionales / internacionales | Agregado | ambito, alcance | El ámbito no se captura actualmente; se muestra como no registrado. |
 
 ### **4.8 Diccionario de datos — Comparativas, gráficos y exportaciones**
 
@@ -519,7 +523,8 @@ Eventos académicos
 | Páginas y contador | Agregado | Coincidencias de colección | máximo(1, techo(totalCoincidencias / tamañoPagina)) |
 | CSV de colección | Derivado | Registros filtrados completos | Todas las coincidencias, sin recorte por página. |
 | CSV de reporte | Derivado | Secciones seleccionadas | Filas Sección / Registro / Campo / Valor. |
-| Consolidado de Google Sheets | Vinculado | Archivo por ID de ciclo | Reutilizar o crear por ciclo, sin duplicados. |
+| Consolidado de Google Sheets | Vinculado | Archivo «Empiria · Consolidado» del ciclo | Por investigador: carrera, RENACYT y cantidad de publicaciones, proyectos y eventos al crearlo. |
+| Comparativo entre ciclos | Agregado | Tablas DB - … y SYS - Personas de cada ciclo | Conteo de filas por tabla e investigadores verificados. |
 
 Alcance de filtros: los filtros generales afectan población y periodo; los filtros específicos de colecciones afectan sus registros y las estadísticas de carrera; búsqueda y paginación afectan únicamente las tablas y el CSV correspondiente; los controles de un gráfico afectan solo ese gráfico.
 
@@ -528,7 +533,7 @@ Alcance de filtros: los filtros generales afectan población y periodo; los filt
 * Consulta individual exitosa: se presentan dedicación, ficha, resumen, estadísticas y contribuciones del investigador seleccionado.  
 * Consulta por carrera/línea exitosa: se muestran indicadores agregados, comparativas, gráficos y contribuciones de la selección académica.  
 * Exportación exitosa: se genera el formato solicitado con los datos aplicables a las secciones seleccionadas; la paginación no limita el contenido exportado.  
-* Consolidado consultado: se abre el libro del ciclo con datos protegidos.  
+* Consolidado consultado: se abre el libro del ciclo, protegido con aviso antes de editar.  
 * Sin resultados: los conteos se presentan como cero y las razones no calculables como No registrado.  
 * Error: se informa al Director y se conservan los registros de origen sin cambios.
 

@@ -128,6 +128,15 @@ test('CA15: grupos y semilleros por origen, sin repetir y sin bajas aprobadas', 
   assert.deepEqual(inv.semilleros, ['Semillero B']);
 });
 
+test('quien aportó registros sin entregar su ficha aparece con su nombre; sin persona conocida, no', () => {
+  const { s, id, drive } = lector();
+  agregarFilas(drive, 'SYS - Personas', [{ 'ID investigador Empiria': 'P-9', 'Nombre de presentación': 'Sin Ficha' }]);
+  agregarFilas(drive, 'DB - Semilleros', [{ ID: 'S-1', 'Nombre del semillero': 'Semillero B' }]);
+  agregarFilas(drive, 'SYS - Orígenes', [origen('O-1', 'DB - Semilleros', 'S-1', 'P-9'), origen('O-2', 'DB - Semilleros', 'S-1', 'P-8')].reverse());
+  const lista = plano(s.obtenerDatosReportes(id, 'Ciclo 2026-II')).investigadores;
+  assert.deepEqual(lista.map(i => [i.nombre, i.carrera, i.semilleros]), [['Sin Ficha', '', ['Semillero B']]]);
+});
+
 test('CA16: entregas desde asignaciones no canceladas; Completada si Classroom la entregó', () => {
   const { s, id, drive } = lector();
   agregarFilas(drive, 'DB - Reg. Investigador', [ficha('F-1')]);

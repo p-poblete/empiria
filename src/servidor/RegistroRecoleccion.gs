@@ -1,3 +1,5 @@
+var SECCIONES_SIN_PARTICIPANTES_ = ['R - Reg. Investigador', 'R - Control Proyectos externos'];
+
 // Recolección explícita (botón de Tareas, recolectarTarea). Nunca se ejecuta al abrir la web.
 function huellaRegistro_(valores) {
   // Prefijo «h»: base64 web-safe puede empezar por «-», que normalizarCeldaDestinoRegistro_ escapa con «'» y rompería la comparación.
@@ -8,16 +10,20 @@ function destinoCapturaRegistro_(registro, origenes, contexto) {
   var campos = {};
   registro.contrato.columnas.forEach(function(nombre, i) { campos[nombre] = registro.valores[i]; });
   var destino = registro.contrato.destino;
+  // El estudiante escribe el nombre del registro; en la BD se guarda su ID.
+  var idPadre = registro.padre ? registro.padre.id : registro.valores[2];
+  if (registro.padre) campos[registro.contrato.columnas[2]] = idPadre;
   if (registro.seccion === 'R - Participantes') {
     destino = 'SYS - Participantes';
-    var origen = origenes.filas.find(function(o) { return coincideOrigenRegistro_(o, contexto) && o['Sección origen'] === registro.valores[1] && o['ID registro origen'] === registro.valores[2]; });
+    var origen = origenes.filas.find(function(o) { return coincideOrigenRegistro_(o, contexto) && o['Sección origen'] === registro.valores[1] && o['ID registro origen'] === idPadre; });
     if (!origen || !origen['ID contribución canónica']) errorRegistro_('CONTRIBUCION_SIN_IDENTIDAD');
     campos['ID contribución canónica'] = origen['ID contribución canónica'];
+    campos['ID investigador Empiria'] = registro.idPersona;
     campos['Estado validación'] = 'Pendiente';
   }
   if (registro.seccion === 'R - Actividades') {
     destino = String(registro.valores[1]).replace(/^R - /, 'ACT - ');
-    var padre = origenes.filas.find(function(o) { return coincideOrigenRegistro_(o, contexto) && o['Sección origen'] === registro.valores[1] && o['ID registro origen'] === registro.valores[2]; });
+    var padre = origenes.filas.find(function(o) { return coincideOrigenRegistro_(o, contexto) && o['Sección origen'] === registro.valores[1] && o['ID registro origen'] === idPadre; });
     if (!padre) errorRegistro_('PADRE_NO_IMPORTADO');
     campos['ID registro'] = padre['ID registro destino'];
   }
@@ -59,15 +65,19 @@ function recolectarEntregaRegistro_(abierta, idClase, idTarea, idEntrega) {
   try {
     var libro = SpreadsheetApp.openById(contexto.idArchivo);
     vincularArchivoEntregaRegistro_(contexto);
+    restaurarNombresRegistro_(libro, contexto);
     var origenes = tablaRegistro_(contexto.bd, 'SYS - Orígenes');
     var propios = origenes.filas.filter(function(o) { return coincideOrigenRegistro_(o, contexto); });
     var instantanea = leerCapturaRegistro_(libro, contexto.seleccion, contexto.esquema);
     restaurarIdsPendientesRegistro_(libro, instantanea, propios);
     var conocidos = conocidosRegistro_(contexto.bd, propios);
     var plan = planificarCapturaRegistro_(instantanea, contexto.seleccion, conocidos, contexto.esquema);
+    validarDatosRegistro_(plan, contexto);
     var personas = tablaRegistro_(contexto.bd, 'SYS - Personas').filas;
     plan.registros.filter(function(r) { return r.seccion === 'R - Participantes'; }).forEach(function(r) {
-      if (personas.filter(function(p) { return String(p['ID investigador Empiria']) === String(r.valores[3]) && p['Estado identidad'] === 'Verificada'; }).length !== 1) errorRegistro_('PARTICIPANTE_NO_VERIFICADO');
+      var halladas = personas.filter(function(p) { return p['Estado identidad'] === 'Verificada' && r.valores[3] !== '' && [String(p['ID investigador Empiria']), String(p['Nombre de presentación'])].indexOf(String(r.valores[3])) !== -1; });
+      if (halladas.length !== 1) errorRegistro_('PARTICIPANTE_NO_VERIFICADO', r.seccion + ', fila ' + r.fila);
+      r.idPersona = halladas[0]['ID investigador Empiria'];
       if (['Autoría', 'Participación', 'Membresía', 'Responsabilidad'].indexOf(r.valores[5]) === -1) errorRegistro_('VINCULO_INVALIDO');
     });
     // Preflight de destinos antes de modificar datos de captura o tablas de datos.

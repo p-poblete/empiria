@@ -1,6 +1,4 @@
 // CU-002: plantillas reales de Plantillas/ del ciclo y publicación/cancelación de tareas en Classroom.
-var MAX_PLANTILLAS_ = 50;
-
 // dd/MM/yyyy en hora de Lima (UTC-5, sin horario de verano).
 function fechaLima_(fecha) {
   var p = new Date(fecha.getTime() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10).split('-');
@@ -55,7 +53,8 @@ function obtenerPlantillasTarea(instancia, ciclo) {
   exigirDirector_(abierta);
   var uso = usoPlantillasTareas_(leerTareasInstancia_(abierta).filas);
   var archivos = archivosPlantillas_(abierta);
-  if (archivos.length > MAX_PLANTILLAS_) throw new Error('VALIDACION: hay más de ' + MAX_PLANTILLAS_ + ' plantillas; mueva las que no use fuera de la carpeta Plantillas.');
+  var maximo = Number(valorParametro_(abierta, 'MAX_PLANTILLAS'));
+  if (archivos.length > maximo) throw new Error('VALIDACION: hay más de ' + maximo + ' plantillas; mueva las que no use fuera de la carpeta Plantillas.');
   archivos.sort(function(a, b) { var x = a.getName().toLowerCase(), y = b.getName().toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
   var omitidas = 0;
   var plantillas = [];
@@ -279,7 +278,7 @@ function publicarTarea(instancia, ciclo, datos) {
     var esquema = expandirEsquema_(esquemaInstancia_(abierta));
     // Paso 1: copia de la tarea en Plantillas/Tareas/.
     var copia;
-    try { copia = prepararCopiaRegistro_(configTareasRegistro_(abierta, esquema), principales, 'Empiria — ' + datos.titulo, carpetaTareasCiclo_(abierta)); }
+    try { copia = prepararCopiaRegistro_(configTareasRegistro_(abierta, esquema), principales, 'Empiria — ' + datos.titulo, carpetaTareasCiclo_(abierta), listasCapturaRegistro_(abierta, estudiantes)); }
     catch (e) { throw new Error('ADJUNTO: no se pudo preparar la plantilla de la tarea (' + String(e && e.message || e).replace(/^[A-Z_]+: /, '') + ')', { cause: e }); }
     var idCopia = copia.idPlantillaTarea;
     // Paso 2: tarea en Classroom; fechas en UTC (Lima = UTC-5).
@@ -374,6 +373,9 @@ var MENSAJES_RECOLECCION_ = {
   CONTRATO_ASIGNACION_INVALIDO: 'La asignación no coincide con el esquema vigente',
   AUXILIARES_INVALIDAS: 'Las secciones asignadas no coinciden con la plantilla',
   SECCION_ASIGNADA_AUSENTE: 'Falta una sección asignada en la hoja del estudiante',
+  DATOS_INVALIDOS: 'Hay datos por corregir',
+  REFERENCIA_INVALIDA: 'Un participante o una actividad no indica un registro existente de su sección',
+  ESTRUCTURA_ALTERADA: 'Se cambiaron los encabezados de la hoja del estudiante',
   FORMULA_EN_CAPTURA: 'La hoja contiene fórmulas en las secciones de captura',
   COLUMNAS_AÑADIDAS: 'La hoja tiene columnas añadidas en las secciones de captura',
   LIMITE_FILAS: 'La hoja supera el límite de filas permitido',
@@ -390,7 +392,10 @@ var MENSAJES_RECOLECCION_ = {
 function errorRecoleccion_(e) {
   var texto = String(e && e.message || e || '');
   var registro = /^REGISTRO: ([A-Z_ÑÁÉÍÓÚ]+)/.exec(texto);
-  if (registro) return { codigo: registro[1], mensaje: MENSAJES_RECOLECCION_[registro[1]] || 'No se pudo recolectar la entrega (' + registro[1] + ')' };
+  if (registro) {
+    var detalle = texto.split(' | ').slice(1).join(' | ');
+    return { codigo: registro[1], mensaje: (MENSAJES_RECOLECCION_[registro[1]] || 'No se pudo recolectar la entrega (' + registro[1] + ')') + (detalle ? ': ' + detalle : '') };
+  }
   if (/^(CLASSROOM|PERMISO|VALIDACION):/.test(texto)) return { codigo: texto.split(':')[0], mensaje: texto.replace(/^[A-Z]+: /, '') };
   return { codigo: 'ERROR_INESPERADO', mensaje: 'No se pudo recolectar la entrega' };
 }

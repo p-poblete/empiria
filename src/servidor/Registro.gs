@@ -1,7 +1,8 @@
 // Funciones privadas: no se exponen mediante google.script.run.
 // Los adaptadores de Google están en RegistroGoogle.gs.
-function errorRegistro_(codigo) {
-  throw new Error('REGISTRO: ' + codigo);
+// `detalle` (opcional) es legible para el director y no incluye datos del estudiante.
+function errorRegistro_(codigo, detalle) {
+  throw new Error('REGISTRO: ' + codigo + (detalle ? ' | ' + detalle : ''));
 }
 
 // `esquema` es el esquema expandido (expandirEsquema_).
@@ -42,7 +43,7 @@ function planificarCapturaRegistro_(instantanea, seleccion, conocidos, esquema) 
   var permitidas = seccionesRegistro_(seleccion, esquema);
   var nombres = permitidas.principales.concat(permitidas.auxiliares.filter(function(n) { return n.indexOf('R - ') === 0; }));
   var plan = { registros: [], avisos: [], ignoradas: Object.keys(instantanea).filter(function(n) { return nombres.indexOf(n) === -1; }) };
-  var vistos = {}, referencias = {};
+  var vistos = {};
   conocidos = conocidos || [];
   nombres.forEach(function(nombre) {
     var hoja = instantanea[nombre];
@@ -74,7 +75,6 @@ function planificarCapturaRegistro_(instantanea, seleccion, conocidos, esquema) 
       }
       var registro = { seccion: nombre, fila: indice + 2, id: id, valores: fila, contrato: contrato };
       plan.registros.push(registro);
-      if (id && contrato.inicioDatos === 3) referencias[nombre + '\n' + id] = true;
     });
   });
   conocidos.forEach(function(c) {
@@ -84,7 +84,11 @@ function planificarCapturaRegistro_(instantanea, seleccion, conocidos, esquema) 
   plan.registros.forEach(function(r) {
     if (r.seccion === 'R - Participantes' || r.seccion === 'R - Actividades') {
       var seccion = String(r.valores[1]), idPadre = String(r.valores[2]);
-      if (permitidas.principales.indexOf(seccion) === -1 || !referencias[seccion + '\n' + idPadre]) errorRegistro_('REFERENCIA_INVALIDA');
+      // El estudiante elige por nombre; también vale el ID de un registro ya recolectado.
+      // En blanco solo se acepta si la sección tiene un único registro.
+      var padres = plan.registros.filter(function(p) { return p.contrato.inicioDatos === 3 && p.seccion === seccion && (!idPadre || p.id === idPadre || String(p.valores[3]) === idPadre); });
+      if (permitidas.principales.indexOf(seccion) === -1 || padres.length !== 1) errorRegistro_('REFERENCIA_INVALIDA', r.seccion + ', fila ' + r.fila);
+      r.padre = padres[0];
       if (r.seccion === 'R - Actividades' && ['R - Proyectos internos', 'R - Semilleros', 'R - Grupo Investigación'].indexOf(seccion) === -1) errorRegistro_('PADRE_ACTIVIDAD_INVALIDO');
     }
   });
@@ -92,7 +96,7 @@ function planificarCapturaRegistro_(instantanea, seleccion, conocidos, esquema) 
 }
 
 function rangosEditablesRegistro_(nombre, filas, columnas, esquema) {
-  if (nombre === 'R - Base' || nombre === 'SYS - Contexto' || nombre === 'LEER PRIMERO') return [];
+  if (nombre === 'R - Base' || nombre === 'SYS - Contexto' || nombre === 'LEER PRIMERO' || nombre === HOJA_LISTAS_REGISTRO_) return [];
   var contrato = contratoSeccionRegistro_(nombre, esquema);
   if (columnas < contrato.columnas.length || filas < 2) errorRegistro_('CUADRICULA_INVALIDA');
   return [{ fila: 2, columna: contrato.inicioDatos + 1, filas: nombre === 'R - Reg. Investigador' ? 1 : filas - 1, columnas: contrato.columnas.length - contrato.inicioDatos }];

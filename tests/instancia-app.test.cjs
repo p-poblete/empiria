@@ -59,27 +59,47 @@ test('caché de §6: solo ok, reparar la invalida y un libro inaccesible da INST
 test('CA11: parámetros desde CFG - Parámetros de la raíz; guardar, rechazos y escape de fórmulas', () => {
   const { s, id, drive } = servidorConInstancia();
   const lectura = s.obtenerParametrosSistema(id);
-  // El parámetro es un fixture de las pruebas: la raíz nueva no siembra ninguno (CA7, sin CICLO_VIGENTE).
-  assert.deepEqual(JSON.parse(JSON.stringify(lectura.parametros)), [{ codigo: 'NOMBRE_INSTITUCION', valor: 'Universidad de prueba', tipo: 'TEXTO', grupo: 'Institución', casoUso: 'CU-005',
+  // Los tres predeterminados van primero; NOMBRE_INSTITUCION es un fixture de las pruebas.
+  assert.deepEqual(JSON.parse(JSON.stringify(lectura.parametros.slice(3))), [{ codigo: 'NOMBRE_INSTITUCION', valor: 'Universidad de prueba', tipo: 'TEXTO', grupo: 'Institución', casoUso: 'CU-005',
     descripcion: 'Nombre de la institución en los reportes.', editable: true }]);
   const guardado = s.actualizarParametroSistema(id, 'NOMBRE_INSTITUCION', 'Otra');
   assert.equal(guardado.valor, 'Otra');
   const cfg = hoja(libroRaiz(drive, id), 'CFG - Parámetros');
-  assert.equal(cfg.api.getRange(2, 2).getValues()[0][0], 'Otra');
-  assert.equal(s.obtenerParametrosSistema(id).parametros[0].valor, 'Otra');
+  assert.equal(cfg.api.getRange(5, 2).getValues()[0][0], 'Otra');
+  assert.equal(s.obtenerParametrosSistema(id).parametros[3].valor, 'Otra');
   assert.match(mensaje(() => s.actualizarParametroSistema(id, 'ciclo', '2026-I')), /^VALIDACION: código/);
   assert.match(mensaje(() => s.actualizarParametroSistema(id, 'NOMBRE_INSTITUCION', 'x'.repeat(201))), /^VALIDACION: el valor/);
   assert.match(mensaje(() => s.actualizarParametroSistema(id, 'NO_EXISTE', 'x')), /^VALIDACION: .*no existe/);
   // Un parámetro no editable se rechaza en el servidor; un texto con = se guarda con ' y se lee sin él.
-  cfg.api.getRange(3, 1, 2, 7).setValues([['SOLO_LECTURA', 'fijo', 'TEXTO', 'G', '', '', 'No'], ['NOTA', '', 'TEXTO', 'G', '', '', 'Sí']]);
+  cfg.api.getRange(6, 1, 2, 7).setValues([['SOLO_LECTURA', 'fijo', 'TEXTO', 'G', '', '', 'No'], ['NOTA', '', 'TEXTO', 'G', '', '', 'Sí']]);
   assert.match(mensaje(() => s.actualizarParametroSistema(id, 'SOLO_LECTURA', 'otro')), /^VALIDACION: .*no es editable/);
-  assert.equal(cfg.api.getRange(3, 2).getValues()[0][0], 'fijo');
+  assert.equal(cfg.api.getRange(6, 2).getValues()[0][0], 'fijo');
   assert.equal(s.actualizarParametroSistema(id, 'NOTA', '=IMPORTXML("u")').valor, '=IMPORTXML("u")');
-  assert.equal(cfg.api.getRange(4, 2).getValues()[0][0], '\'=IMPORTXML("u")');
-  assert.equal(s.obtenerParametrosSistema(id).parametros[2].valor, '=IMPORTXML("u")');
+  assert.equal(cfg.api.getRange(7, 2).getValues()[0][0], '\'=IMPORTXML("u")');
+  assert.equal(s.obtenerParametrosSistema(id).parametros[5].valor, '=IMPORTXML("u")');
   // Encabezados alterados: ESTRUCTURA.
   cfg.api.getRange(1, 1).setValue('Codigo');
   assert.match(mensaje(() => s.obtenerParametrosSistema(id)), /^ESTRUCTURA: /);
+});
+
+test('parámetros predeterminados: validación, instancia anterior sin filas y efecto en las plantillas', () => {
+  const { s, id, drive } = servidorConInstancia({ sinPlantillas: true });
+  for (const [codigo, valor] of [['HORA_ENTREGA', '25:00'], ['HORA_ENTREGA', ''], ['MAX_PLANTILLAS', '0'], ['MAX_PLANTILLAS', '201'], ['MAX_PLANTILLAS', 'x']])
+    assert.match(mensaje(() => s.actualizarParametroSistema(id, codigo, valor)), /^VALIDACION: /, codigo + '=' + valor);
+  // Instancia anterior: la pestaña existe, sin las filas. Se muestran y al guardar se añade la fila una sola vez.
+  const cfg = hoja(libroRaiz(drive, id), 'CFG - Parámetros').api;
+  cfg.getRange(2, 1, 4, 7).setValues(Array.from({ length: 4 }, () => Array(7).fill('')));
+  assert.equal(s.obtenerParametrosSistema(id).parametros.find(p => p.codigo === 'HORA_ENTREGA').valor, '23:59');
+  s.actualizarParametroSistema(id, 'MAX_PLANTILLAS', '2');
+  s.actualizarParametroSistema(id, 'MAX_PLANTILLAS', '1');
+  const leidos = s.obtenerParametrosSistema(id).parametros.filter(p => p.codigo === 'MAX_PLANTILLAS');
+  assert.equal(leidos.length, 1);
+  assert.equal(leidos[0].valor, '1');
+  const carpeta = plantillasDe(drive);
+  for (let i = 0; i < 2; i++) drive.agregarPlantilla(carpeta, { id: 'P' + i, nombre: 'P' + i, hojas: ['Hoja1'], creado: '2026-03-10T12:00:00-05:00' });
+  assert.match(mensaje(() => s.obtenerPlantillasTarea(id, 'Ciclo 2026-II')), /^VALIDACION: hay más de 1 plantillas/);
+  s.actualizarParametroSistema(id, 'MAX_PLANTILLAS', '5');
+  assert.equal(s.obtenerPlantillasTarea(id, 'Ciclo 2026-II').plantillas.length, 3);
 });
 
 test('CA11: catálogos desde CFG - Catálogos con su forma de datos', () => {
@@ -96,7 +116,7 @@ test('CA10b: con acceso de lector se lee, pero guardar parámetro y crear consol
   const { s, id, drive } = servidorConInstancia({ sembrar: true });
   drive.estado.acceso = 'VIEW';
   s.CacheService.getUserCache().remove('EMPIRIA_INSTANCIA_' + id);
-  assert.equal(s.obtenerParametrosSistema(id).parametros.length, 1);
+  assert.equal(s.obtenerParametrosSistema(id).parametros.length, 4);
   assert.ok(s.obtenerDatosReportes(id, 'Ciclo 2026-II').investigadores.length > 0);
   const antes = drive.estado.escrituras;
   assert.equal(mensaje(() => s.actualizarParametroSistema(id, 'NOMBRE_INSTITUCION', 'Otra')), 'PERMISO: solo lectura');

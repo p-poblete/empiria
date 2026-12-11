@@ -32,7 +32,7 @@ test('CA17-CA19: publica en Classroom, copia la plantilla en Plantillas/Tareas y
   // Paso 1: la copia vive en Plantillas/Tareas/ y solo conserva las secciones del rango y las auxiliares.
   const tareasCarpeta = drive.hija(drive.hija(carpetaCiclo(drive).id, 'Plantillas').id, 'Tareas');
   assert.equal(copia.padre, tareasCarpeta.id);
-  assert.deepEqual(copia.libro.hojas.map(h => h.nombre).sort(), ['LEER PRIMERO', 'R - Actividades', 'R - Participantes', 'R - Proyectos internos', 'R - Reg. Investigador', 'R - Semilleros', 'SYS - Contexto']);
+  assert.deepEqual(copia.libro.hojas.map(h => h.nombre).sort(), ['LEER PRIMERO', 'R - Actividades', 'R - Participantes', 'R - Proyectos internos', 'R - Reg. Investigador', 'R - Semilleros', 'SYS - Contexto', 'SYS - Listas']);
   // Paso 4.
   const personas = filas(drive, 'SYS - Personas');
   assert.deepEqual(personas.map(p => [p['ID usuario Classroom'], p['Correo institucional'], p['Nombre de presentación'], p['Estado identidad']]),
@@ -213,7 +213,7 @@ test('CA30: src/ no contiene referencias a demostración, simulación ni Condici
     const ruta = path.join(dir, e.name);
     if (e.isDirectory()) return recorrer(ruta);
     if (/^CondicionesPrueba/i.test(e.name)) hallazgos.push(ruta + ' (archivo)');
-    fs.readFileSync(ruta, 'utf8').split('\n').forEach((linea, i) => { if (/demo|simulaci|condicionesprueba/i.test(linea)) hallazgos.push(path.relative(raiz, ruta) + ':' + (i + 1)); });
+    fs.readFileSync(ruta, 'utf8').split('\n').forEach((linea, i) => { if (/demo(?!crát)|simulaci|condicionesprueba/i.test(linea)) hallazgos.push(path.relative(raiz, ruta) + ':' + (i + 1)); });
   });
   recorrer(path.join(raiz, 'src'));
   assert.deepEqual(hallazgos, []);

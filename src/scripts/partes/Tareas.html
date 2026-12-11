@@ -10,8 +10,15 @@
       // CA10: ciclos, clases y tareas de la instancia (obtenerContextoTareas).
       contexto: { ciclos: [], clases: [], tareas: [] }, errorContexto: '', solicitudContexto: 0,
       init: function() { this.reiniciarFormulario(); },
+      // Parámetro de la instancia (CFG - Parámetros) leído en doGet.
+      parametro: function(codigo, defecto) {
+        var inicial = datosServidor.configuracionInicial;
+        var p = inicial && inicial.disponible && inicial.datos.parametros.find(function(x) { return x.codigo === codigo; });
+        if (!p || (codigo === 'HORA_ENTREGA' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.valor))) return defecto;
+        return p.valor;
+      },
       reiniciarFormulario: function() {
-        this.formulario = { titulo: '', descripcion: '', fecha: '', hora: '23:59', plantillaId: '', hojaInicial: '', hojaFinal: '', claseId: this.claseInicial() };
+        this.formulario = { titulo: '', descripcion: this.parametro('INSTRUCCIONES_TAREA', ''), fecha: '', hora: this.parametro('HORA_ENTREGA', '23:59'), plantillaId: '', hojaInicial: '', hojaFinal: '', claseId: this.claseInicial() };
       },
       // El ciclo es el de la página (store ciclo de comun/Base).
       get ciclo() { return Alpine.store('ciclo').actual; },

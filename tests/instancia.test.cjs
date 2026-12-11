@@ -133,7 +133,7 @@ test('CA7: crear la raíz genera esquema.json, Empiria_Instancia y Ciclos/ vací
   assert.deepEqual(nombresHojas(libro), ['CFG - Parámetros', 'CFG - Catálogos', 'SYS - Instancia', 'SYS - Usuarios', 'SYS - Ciclos']);
   assert.ok(![...drive.archivos.values()].some(a => a.nombre === 'Empiria_Base_de_Datos'));
   const hoja = n => libro.hojas.find(h => h.nombre === n);
-  assert.equal(hoja('CFG - Parámetros').api.getLastRow(), 1);
+  assert.equal(hoja('CFG - Parámetros').api.getLastRow(), 4);
   const catalogos = filas(hoja('CFG - Catálogos').api).map(f => f[0]);
   assert.equal(catalogos.length, 5 + 10 + 11 + 21 + 3 + 3 + 8 + 4);
   assert.deepEqual([...new Set(catalogos)], ['facultades', 'carreras', 'planesEstudio', 'lineasInvestigacion', 'categoriasDocente', 'dedicaciones', 'nivelesRenacyt', 'tiposActividad']);
@@ -400,7 +400,7 @@ test('CA12: doGet con la instancia lista inyecta datos del ciclo; vista=config s
   assert.deepEqual(datos.ciclos, { lista: [{ nombre: 'Ciclo 2026-II', estado: 'ACTIVO' }], vigente: 'Ciclo 2026-II' });
   assert.equal(datos.ciclo, 'Ciclo 2026-II');
   assert.equal(datos.configuracionInicial.disponible, true);
-  assert.deepEqual(plano(datos.configuracionInicial.datos.parametros), []);
+  assert.deepEqual(plano(datos.configuracionInicial.datos.parametros).map(p => p.codigo), ['HORA_ENTREGA', 'INSTRUCCIONES_TAREA', 'MAX_PLANTILLAS']);
   s.doGet({ parameter: { instancia: id, vista: 'config' } });
   assert.equal(servida[1].plantilla.nombre, 'vistas/Config');
   const motivo = JSON.parse(servida[1].plantilla.datos).motivo;

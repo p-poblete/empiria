@@ -103,10 +103,13 @@ function leerInvestigadoresInstancia_(abierta) {
   leer('SYS - Personas').forEach(function(f) { personas[textoReporte_(f['ID investigador Empiria'])] = textoReporte_(f['Nombre de presentación']); });
   var dadosDeBaja = {};
   leer('SYS - Bajas').forEach(function(f) { if (textoReporte_(f['Estado']) === 'Aprobada') dadosDeBaja[textoReporte_(f['ID origen'])] = true; });
-  var duenos = {};
+  var duenos = {}, conFicha = {}, aportantes = [];
   leer('SYS - Orígenes').forEach(function(f) {
+    var persona = textoReporte_(f['ID investigador Empiria']);
+    if (textoReporte_(f['Tabla destino']) === 'DB - Reg. Investigador') conFicha[persona] = true;
     if (dadosDeBaja[textoReporte_(f['ID origen'])]) return;
     duenos[textoReporte_(f['Tabla destino']) + '|' + textoReporte_(f['ID registro destino'])] = f;
+    aportantes.push(persona);
   });
 
   var porPersona = {}, orden = [];
@@ -125,6 +128,16 @@ function leerInvestigadoresInstancia_(abierta) {
       renacytNivel: textoReporte_(f['Nivel clasificación RENACYT']), ctivitaeUrl: textoReporte_(f['CTIVITAE']),
       linea1: textoReporte_(f['Línea de investigación 1']), linea2: textoReporte_(f['Línea de investigación 2']),
       linea3: textoReporte_(f['Línea de investigación 3']), dias: dias,
+      publicaciones: [], proyectos: [], eventos: [], entregas: [], grupos: [], semilleros: []
+    };
+  });
+  // Quien aportó registros sin haber entregado nunca su ficha aparece con su nombre y el resto vacío.
+  aportantes.forEach(function(persona) {
+    if (porPersona[persona] || conFicha[persona] || !personas[persona]) return;
+    orden.push(persona);
+    porPersona[persona] = {
+      id: persona, nombre: personas[persona], correo: '', dedicacion: '', categoria: '', carrera: '', renacytCodigo: '', renacytGrupo: '',
+      renacytNivel: '', ctivitaeUrl: '', linea1: '', linea2: '', linea3: '', dias: [],
       publicaciones: [], proyectos: [], eventos: [], entregas: [], grupos: [], semilleros: []
     };
   });
