@@ -12,14 +12,17 @@ var VISTAS_ = {
 function doGet(e) {
   var parametros = e && e.parameter ? e.parameter : {};
   var id = String(parametros.instancia || '');
-  var validacion = id ? validarInstancia_(id) : { estado: 'sin_instancia' };
+  // La auditoría completa de la instancia es lenta: se reutiliza la validación 'ok' de la caché (5 min),
+  // salvo en Config, que muestra el detalle.
+  var guardada = id && ID_INSTANCIA_REGEX_.test(id) && parametros.vista !== 'config' ? validacionGuardada_(id) : null;
+  var validacion = guardada || (id ? validarInstancia_(id) : { estado: 'sin_instancia' });
   // CA12: Config sin instancia, con un estado distinto de ok o con vista=config.
   if (validacion.estado !== 'ok' || parametros.vista === 'config') {
     return servirPagina_('vistas/Config', 'Configuración de Empiria', { motivo: { estado: validacion.estado, id: id, nombre: validacion.nombre || '', editable: !!validacion.editable,
       faltantes: validacion.faltantes || [], invalidos: validacion.invalidos || [], errores: validacion.errores || [], avisos: validacion.avisos || [],
       url: validacion.estado === 'ok' ? ScriptApp.getService().getUrl() + '?instancia=' + id : '' } });
   }
-  var recordada = recordarInstancia_(id, validacion);
+  var recordada = guardada ? { id: id, ids: guardada.ids } : recordarInstancia_(id, validacion);
   // CA3: sin rol (o sin correo) solo se muestra la página de acceso denegado, con el nombre de la instancia.
   var correo = correoSesion_();
   if (!rolUsuario_(recordada, correo)) return servirPagina_('vistas/AccesoDenegado', 'Acceso denegado · Empiria', { instancia: { nombre: validacion.nombre }, usuario: { correo: correo, rol: null } });
@@ -62,7 +65,7 @@ function datosPagina_(id, validacion, vista, ciclo, urlApp) {
 function ciclosPagina_(id, validacion) {
   var vigente = validacion.cicloActivo.nombre;
   try {
-    var lista = leerCiclosInstancia_(abrirInstancia_(id)).map(function(c) { return { nombre: c.nombre, estado: c.estado }; });
+    var lista = ciclosInstanciaGuardados_(abrirInstancia_(id)).map(function(c) { return { nombre: c.nombre, estado: c.estado }; });
     if (lista.some(function(c) { return c.nombre === vigente; })) return { lista: lista, vigente: vigente };
   } catch (e) {
     // SYS - Ciclos ilegible: se ofrece solo el vigente.

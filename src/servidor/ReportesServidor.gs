@@ -68,10 +68,25 @@ function leerFilasInstancia_(libro, def, nombre) {
     if (opcional) return [];
     throw new Error('ESTRUCTURA: falta la pestaña ' + nombre + '.');
   }
-  var requeridas = /^DB - /.test(nombre) ? ['ID'] : def.columnas;
-  if (!encabezadosCoinciden_(hoja, requeridas)) throw new Error('ESTRUCTURA: los encabezados de ' + nombre + ' no coinciden con el esquema.');
-  try { return leerTablaInstancia_(hoja, def.columnas).filas; }
+  // Una sola lectura por pestaña (encabezados y filas): cada llamada a Sheets cuesta.
+  var valores;
+  try { valores = hoja.getDataRange().getValues(); }
   catch (e) { throw new Error('REPOSITORIO: no se pudo leer ' + nombre + '.', { cause: e }); }
+  var encabezados = (valores[0] || []).map(String);
+  while (encabezados.length && encabezados[encabezados.length - 1] === '') encabezados.pop();
+  var requeridas = /^DB - /.test(nombre) ? ['ID'] : def.columnas;
+  var coinciden = requeridas.every(function(c) { var i = encabezados.indexOf(c); return i !== -1 && encabezados.lastIndexOf(c) === i; });
+  if (!coinciden) throw new Error('ESTRUCTURA: los encabezados de ' + nombre + ' no coinciden con el esquema.');
+  var indices = def.columnas.map(function(c) { return encabezados.indexOf(c); });
+  var filas = [];
+  for (var i = 1; i < valores.length; i++) {
+    var v = valores[i].slice(0, encabezados.length);
+    if (!v.some(function(c) { return c !== '' && c != null; })) continue;
+    var o = { _fila: i + 1 };
+    def.columnas.forEach(function(c, k) { o[c] = indices[k] === -1 ? '' : v[indices[k]]; });
+    filas.push(o);
+  }
+  return filas;
 }
 
 function contribucionReporte_(def, fila, id, origen) {
@@ -183,7 +198,7 @@ function obtenerComparativoCiclos(instancia) {
   var abierta = abrirInstancia_(instancia);
   var tablas = pestanasCicloInstancia_(expandirEsquema_(esquemaInstancia_(abierta))).bd
     .filter(function(d) { return /^DB - /.test(d.nombre); }).map(function(d) { return d.nombre; });
-  var ciclos = leerCiclosInstancia_(abierta).map(function(c) {
+  var ciclos = ciclosInstanciaGuardados_(abierta).map(function(c) {
     var r = { id: c.id, nombre: c.nombre, estado: c.estado, error: '', filas: {}, investigadores: null };
     tablas.forEach(function(t) { r.filas[t] = null; });
     var libro;

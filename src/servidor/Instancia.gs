@@ -689,7 +689,10 @@ function consultarInstancia(texto) {
 }
 
 // INICIO: Apertura de la instancia en cada endpoint (§6)
-var SEGUNDOS_CACHE_INSTANCIA_ = 300;
+// Estructura y esquema: 30 min (cualquier fallo al abrir un archivo o cambio de ciclo/esquema la borra).
+// Roles: 5 min, para que quitar un acceso tenga efecto pronto.
+var SEGUNDOS_CACHE_INSTANCIA_ = 1800;
+var SEGUNDOS_CACHE_ROL_ = 300;
 var MOTIVOS_INSTANCIA_ = {
   formato: 'identificador ausente o con formato inválido', sin_acceso: 'no encontrada o sin acceso',
   incompleta: 'la estructura está incompleta; ábrela en Configuración', ambigua: 'la instancia está ambigua; corrígela en Drive',
@@ -699,6 +702,10 @@ var MOTIVOS_INSTANCIA_ = {
 
 function claveCacheInstancia_(id) {
   return 'EMPIRIA_INSTANCIA_' + id;
+}
+
+function claveCacheCiclos_(id) {
+  return 'EMPIRIA_CICLOS_' + id;
 }
 
 function claveCacheEsquema_(id) {
@@ -712,14 +719,25 @@ function cacheInstancia_(accion) {
 }
 
 function olvidarInstancia_(id) {
-  cacheInstancia_(function(c) { c.remove(claveCacheInstancia_(id)); c.remove(claveCacheEsquema_(id)); });
+  cacheInstancia_(function(c) { c.remove(claveCacheInstancia_(id)); c.remove(claveCacheEsquema_(id)); c.remove(claveCacheCiclos_(id)); });
 }
 
 // Solo se cachea una validación 'ok'. La usan doGet y abrirInstancia_.
 function recordarInstancia_(id, validacion) {
-  var datos = { id: id, nombre: validacion.nombre, editable: !!validacion.editable, ids: validacion.ids, cicloActivo: validacion.cicloActivo ? validacion.cicloActivo.id : '' };
+  var activo = validacion.cicloActivo;
+  var datos = { id: id, nombre: validacion.nombre, editable: !!validacion.editable, ids: validacion.ids, cicloActivo: activo ? activo.id : '',
+    pagina: activo ? { nombre: activo.nombre, plantillas: activo.ids.plantillas } : null };
   if (validacion.estado === 'ok') cacheInstancia_(function(c) { c.put(claveCacheInstancia_(id), JSON.stringify(datos), SEGUNDOS_CACHE_INSTANCIA_); });
   return datos;
+}
+
+// Para doGet: la validación 'ok' guardada en caché, con la forma que usa la página; null si no hay.
+function validacionGuardada_(id) {
+  var guardada = cacheInstancia_(function(c) { return c.get(claveCacheInstancia_(id)); });
+  var datos = guardada ? JSON.parse(guardada) : null;
+  if (!datos || !datos.pagina) return null;
+  return { estado: 'ok', nombre: datos.nombre, editable: datos.editable, ids: datos.ids,
+    cicloActivo: { id: datos.cicloActivo, nombre: datos.pagina.nombre, ids: { plantillas: datos.pagina.plantillas } } };
 }
 
 // Valida la instancia (o la toma de la caché de 5 minutos) y devuelve
@@ -790,7 +808,7 @@ function rolUsuario_(abierta, correo, sinCache) {
     } catch (e) { rol = null; fallo = true; }
   }
   // Un fallo transitorio al leer SYS - Usuarios no se guarda: el siguiente intento vuelve a leer.
-  if (!sinCache && !fallo) cacheInstancia_(function(c) { c.put(clave, rol || 'ninguno', SEGUNDOS_CACHE_INSTANCIA_); });
+  if (!sinCache && !fallo) cacheInstancia_(function(c) { c.put(clave, rol || 'ninguno', SEGUNDOS_CACHE_ROL_); });
   return rol;
 }
 
@@ -829,11 +847,21 @@ function leerCiclosInstancia_(abierta) {
   return ciclosDeHojaInstancia_(hoja);
 }
 
+// Lista de ciclos para lecturas, con la caché de la instancia (abrir o cerrar un ciclo la borra).
+// Las escrituras y la vista Ciclo leen SYS - Ciclos directamente.
+function ciclosInstanciaGuardados_(abierta) {
+  var guardados = cacheInstancia_(function(c) { return c.get(claveCacheCiclos_(abierta.id)); });
+  if (guardados) return JSON.parse(guardados);
+  var ciclos = leerCiclosInstancia_(abierta);
+  cacheInstancia_(function(c) { c.put(claveCacheCiclos_(abierta.id), JSON.stringify(ciclos), SEGUNDOS_CACHE_INSTANCIA_); });
+  return ciclos;
+}
+
 // CA13: resuelve el ciclo («Ciclo 2026-II» o «2026-II») en SYS - Ciclos y devuelve
 // { id, nombre, estado, fechaInicio, fechaFin, ids: { carpeta, bd, registro, plantillas, consolidados } }.
 function abrirCicloInstancia_(abierta, ciclo, escritura) {
   var id = String(ciclo == null ? '' : ciclo).trim().replace(/^Ciclo /, '');
-  var encontrado = leerCiclosInstancia_(abierta).find(function(c) { return c.id === id; });
+  var encontrado = (escritura ? leerCiclosInstancia_(abierta) : ciclosInstanciaGuardados_(abierta)).find(function(c) { return c.id === id; });
   if (!encontrado) throw new Error('INSTANCIA: ciclo desconocido');
   if (escritura && encontrado.estado === 'CERRADO') throw new Error('PERMISO: ciclo cerrado');
   return encontrado;

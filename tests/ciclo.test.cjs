@@ -118,3 +118,20 @@ test('CA8/CA9: los endpoints de Ciclo exigen director', () => {
   assert.equal(mensaje(() => s.cerrarCiclo(ID, '2026-II')), esperado);
   assert.equal(mensaje(() => s.cerrarYAbrirCiclo(ID, '2026-II', SIGUIENTE)), esperado);
 });
+
+test('La lista de ciclos se guarda en caché para lecturas; las escrituras y olvidarInstancia_ leen SYS - Ciclos', () => {
+  const { s } = servidorConInstancia();
+  const original = s.leerCiclosInstancia_;
+  let lecturas = 0;
+  s.leerCiclosInstancia_ = a => { lecturas++; return original(a); };
+  s.olvidarInstancia_(ID);
+  const abierta = s.abrirInstancia_(ID);
+  assert.equal(s.abrirCicloInstancia_(abierta, 'Ciclo 2026-II').estado, 'ACTIVO');
+  assert.equal(s.abrirCicloInstancia_(abierta, 'Ciclo 2026-I').estado, 'CERRADO');
+  assert.equal(lecturas, 1);
+  assert.equal(mensaje(() => s.abrirCicloInstancia_(abierta, 'Ciclo 2026-I', true)), 'PERMISO: ciclo cerrado');
+  assert.equal(lecturas, 2);
+  s.olvidarInstancia_(ID);
+  s.abrirCicloInstancia_(s.abrirInstancia_(ID), 'Ciclo 2026-II');
+  assert.equal(lecturas, 3);
+});

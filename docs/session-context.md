@@ -1,3 +1,32 @@
+# Rendimiento de carga (2026-12-11)
+
+- Medido en /dev (Playwright, Navigation Timing): `doGet` tardaba 15,7 s (Tareas) y 22,8 s (Reportes) porque siempre corría `validarInstancia_` (auditoría completa: Drive + 3 libros) sin usar la caché de 5 min. Reportes sumaba después llamadas de 8,9 s y 2,2 s.
+- Cambio: `recordarInstancia_` guarda también `pagina` (nombre y carpeta Plantillas del ciclo activo); `doGet` usa `validacionGuardada_` si hay caché 'ok' (salvo `vista=config`) y no renueva su plazo. Test nuevo en `paginas.test.cjs`. `npm test` 172/172, navegador 39/39, subido a /dev (HEAD; @15 sin tocar). Sin commit.
+- Resultado: `doGet` de Reportes 3,8 s con caché; la primera carga tras 5 min sigue auditando (~20 s). Siguen lentas las llamadas de Reportes (6 s + 1,9 s).
+- Ronda 2: caché de instancia/esquema a 30 min (`SEGUNDOS_CACHE_INSTANCIA_`), roles siguen en 5 min (`SEGUNDOS_CACHE_ROL_`); `leerFilasInstancia_` lee cada pestaña con un solo `getDataRange().getValues()`; Reportes pide catálogos en paralelo con los datos. 172/172, navegador 39/39, en /dev.
+- Perfil real de `obtenerDatosReportes`: servidor 3,2–5,4 s (`abrirInstanciaCiclo_` 0,5–1,6 s por abrir `SYS - Ciclos`; 15 pestañas × ~150 ms); cada `google.script.run` cuesta ~1,5 s de ida y vuelta aunque no haga nada.
+- Resultado en caliente: Reportes con datos a los ~10 s desde el clic (antes ~35 s).
+- Ronda 3: lista de ciclos en caché (`ciclosInstanciaGuardados_`, clave `EMPIRIA_CICLOS_`, la borra `olvidarInstancia_`) para lecturas, `doGet` y comparativo; escrituras, vista Ciclo y publicar leen `SYS - Ciclos`. 173/173, navegador 39/39, en /dev: `doGet` ~2 s en todas las vistas.
+- Commits en `feat/flujos-reales`: `75f7fa2` (trabajo de entrega del 10/12) y el de rendimiento. Sin push; `docs/entrega/` (PDF generados) y `docs/CONSIGNA_INSTANCIAS.*` quedan sin seguimiento.
+- Siguiente posible: leer las 15 pestañas en una petición con el servicio avanzado Sheets (`Values.batchGet`; ojo: fechas llegan como número serial); catálogos dentro de `doGet` para ahorrar la llamada.
+
+# Entrega final: documentos de CU (2026-12-10)
+
+- Seis CU (000–005) en `docs/GCC_Empiria_CU-00X.md`, ajustados a la implementación; PDF en `docs/entrega/` con `node scripts/cu-pdf.cjs` (necesita `EMPIRIA_CHROMIUM_PATH`). Sin commit.
+- Parámetros `HORA_ENTREGA`, `INSTRUCCIONES_TAREA` y `MAX_PLANTILLAS` (`PARAMETROS_PREDETERMINADOS_`): se siembran en raíces nuevas; en las anteriores se muestran y se escriben al guardar. Verificado: `npm test` 170/170, navegador 39/39.
+- Publicada la versión @13 «Entrega final 2026-12-10» (remoto idéntico a `src/`), sin abrirla aún en el navegador.
+- EG de los CU (1 revisor): listo con cambios, sin bloqueantes; aplicados los 4 importantes y los menores de contenido. Descartado: documentar modo oscuro, barra y atajos (no son del flujo).
+- Recolección real de Davis verificada (1 recolectada, 0 errores). El desplegable de registros salía vacío: la fórmula de `SYS - Listas` daba `#ERROR!` por separar con «,»; ahora «;». Además, sin registro elegido se enlaza si la sección tiene uno solo. Reportes muestra también a quien aportó registros sin ficha. `npm test` 171/171, navegador 39/39; mismo despliegue, ahora @15.
+- Pendiente: compartir Apps Script e instancia con el docente, commit y push.
+
+# Captura asistida y entrega de Davis (2026-12-10)
+
+- La primera entrega de la cuenta de prueba (tarea del 08/12) no se recolecta: pestañas renombradas (ya se restauran solas por ID de pestaña) e ID inventados en Participantes/Actividades. Se sustituye por «Prueba Empiria 2 — Proyectos internos y Semilleros (2026-12-10)», vence 12/12.
+- Permisos: el estudiante es editor de las protecciones de su copia de Classroom; no se pueden imponer. Lo decide el servidor (`src/servidor/RegistroReglas.gs`): desplegables en la copia y `validarDatosRegistro_` antes de escribir (error con hoja/fila/columna).
+- Participantes/Actividades enlazan por el nombre del registro (hoja oculta `SYS - Listas`); personas, por nombre. Listas abiertas (sugerencias sin fuente oficial): `LISTAS_ABIERTAS_`.
+- Verificado: `npm test` 169/169, navegador 39/39, subido a /dev; validaciones revisadas en la copia publicada. Sin commit.
+- Pendiente: Davis entrega → recolectar → Reportes. `LEER PRIMERO` nuevo solo sale en ciclos nuevos o Registro recreado. `prepararReferenciasEntregaRegistro_` sigue sin uso.
+
 # Fase 4 — cierre (2026-12-08)
 
 - Revisión visual (linceo, 2 iteraciones) de las 8 vistas a 1280/390 px: la cabecera se encogía en vistas largas (`flex-shrink: 0` en `.glass-header`); menú móvil en 4 columnas (la regla efectiva está en el segundo `@media (max-width: 767px)` de Estilos, ~l. 544); pestañas de Reportes en una línea con scroll; botones de Clases unificados; «Asignar tarea» a ancho completo en móvil; ranking «No registrado» más pequeño. Los pendientes de la fase 1 quedan resueltos o no se reproducen.

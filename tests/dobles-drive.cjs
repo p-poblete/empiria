@@ -73,6 +73,7 @@ function crearDrive(opciones = {}) {
       getProtections: () => [],
       getLastRow: () => Math.max(0, ...[...celdas.keys()].filter(k => celdas.get(k) !== '').map(k => +k.split(',')[0])),
       getLastColumn: () => Math.max(0, ...[...celdas.keys()].filter(k => celdas.get(k) !== '').map(k => +k.split(',')[1])),
+      getDataRange() { return h.api.getRange(1, 1, Math.max(1, h.api.getLastRow()), Math.max(1, h.api.getLastColumn())); },
       hideSheet() { h.oculta = true; }, setFrozenRows() {}, hideColumns(c, n) { h.ocultas.push([c, n]); },
       protect() {
         const p = { setDescription(d) { h.proteccion = d; return p; }, setWarningOnly() { return p; }, addEditor() { return p; }, removeEditors() { return p; }, getEditors: () => [],

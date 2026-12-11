@@ -62,11 +62,12 @@
         this.error = '';
         establecerPanelesReportes(false);
         try {
+          // Catálogos de la instancia para los filtros, pedidos a la vez que los datos (nunca fallan; si no llegan, se usan los datos).
+          var catalogos = Alpine.store('sistema').cargarCatalogos();
           var respuesta = await llamarServidorCiclo('obtenerDatosReportes', []);
           if (solicitud !== this.solicitud) return;
           if (!respuesta || !Array.isArray(respuesta.investigadores)) throw new Error('ESTRUCTURA: respuesta de reportes inválida.');
-          // Catálogos de la instancia para los filtros; si fallan, se usan los datos.
-          await Alpine.store('sistema').cargarCatalogos();
+          await catalogos;
           if (solicitud !== this.solicitud) return;
           this.datos = respuesta;
           renderizarVistaReportes(respuesta);

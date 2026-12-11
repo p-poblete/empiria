@@ -44,6 +44,22 @@ test('CA7/CA13a: doGet sirve cada vista válida con su título; vacía o descono
   assert.equal(servir({ instancia: '' }).archivo, 'vistas/Config');
 });
 
+test('doGet reutiliza la validación en caché; Config y la caché vacía auditan la instancia', () => {
+  const { s, servir } = conDoGet();
+  const original = s.validarInstancia_;
+  let auditorias = 0;
+  s.validarInstancia_ = id => { auditorias++; return original(id); };
+  s.olvidarInstancia_(ID_INSTANCIA_PRUEBA);
+  const primera = JSON.parse(servir({ vista: 'tareas' }).datos);
+  assert.equal(auditorias, 1);
+  const segunda = JSON.parse(servir({ vista: 'tareas' }).datos);
+  assert.equal(auditorias, 1);
+  assert.deepEqual(segunda.instancia, primera.instancia);
+  assert.deepEqual(segunda.ciclos, primera.ciclos);
+  assert.equal(servir({ vista: 'config' }).archivo, 'vistas/Config');
+  assert.equal(auditorias, 2);
+});
+
 test('CA7/CA7b: ciclo conocido se respeta; vacío, desconocido o inyectado usa el vigente', () => {
   const { servir } = conDoGet();
   const datos = r => JSON.parse(r.datos);
