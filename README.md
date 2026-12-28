@@ -8,7 +8,7 @@ Es un trabajo universitario desarrollado en equipo. Los usuarios previstos son e
 
 ![Reportes por investigador, con datos ficticios](docs/capturas/alpine-reportes.png)
 
-Vista Reportes con datos ficticios. La captura es de una versión anterior: la cabecera y la barra lateral han cambiado (cuenta real y menú Configuración), y hoy hay además una pestaña de reporte comparativo. No hay demo pública; la aplicación se puede probar en local con servicios simulados (ver [Probar sin Apps Script](#probar-sin-apps-script)).
+Vista Reportes con datos ficticios. No hay demo pública; la aplicación se puede probar en local con servicios simulados (ver [Probar sin Apps Script](#probar-sin-apps-script)).
 
 ## Funciones principales
 
