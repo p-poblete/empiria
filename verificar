@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Define «hecho»: lo mismo en local y en la CI. Requiere las dependencias y Chromium de Playwright.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+echo '== lint y pruebas'
+npm test
+echo '== navegador'
+npm run test:browser

@@ -2,7 +2,7 @@ name: Verificaciones
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'subir-*'] # subir-*: ramas temporales del comando subir
   pull_request:
 
 concurrency:
@@ -23,9 +23,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: ./verificar
         env:
           EMPIRIA_CAPTURAS: ${{ runner.temp }}/empiria-capturas
       - uses: actions/upload-artifact@v4
